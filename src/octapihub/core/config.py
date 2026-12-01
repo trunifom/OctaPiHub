@@ -1973,9 +1973,6 @@ def _parse_rule_action(value: object, field: str) -> RuleActionConfig:
     return RuleActionConfig(kind, name, parameters, float(delay))
 
 
-_TIME_PATTERN = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
-
-
 def _parse_condition(value: object, field: str) -> RuleConditionConfig | None:
     table = _require_table(value, field)
     _check_keys(table, {"start", "end", "days"}, field)

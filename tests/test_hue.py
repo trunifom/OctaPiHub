@@ -23,7 +23,6 @@ from octapihub.core.errors import (
     ValidationError,
 )
 from octapihub.infrastructure.hue import (
-    HueActionPlugin,
     HueBridgeClient,
     HueBridgeSettings,
     HueScene,
@@ -142,16 +141,15 @@ def _client(
     )
 
 
-def test_hue_client_lists_scenes_and_plugin_recalls_scene_over_verified_tls(
+def test_hue_client_lists_scenes_and_recalls_scene_over_verified_tls(
     local_hue_server: tuple[int, _ServerState],
 ) -> None:
     port, state = local_hue_server
     client = _client(port)
-    plugin = HueActionPlugin(client)
 
     async def exercise() -> tuple[HueScene, ...]:
         scenes = await client.list_scenes()
-        await plugin.execute("scene.activate", {"scene_id": "scene/one"})
+        await client.recall_scene("scene/one")
         return scenes
 
     scenes = asyncio.run(exercise())

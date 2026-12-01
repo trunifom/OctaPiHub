@@ -20,6 +20,9 @@ from octapihub.domain.cube import OrientationKind, reconnect_delay_seconds
 
 logger = logging.getLogger(__name__)
 
+PRUNE_INTERVAL_SECONDS = 3600.0
+KEEP_FINISHED_SECONDS = 86400.0
+
 Clock = Callable[[], float]
 Jitter = Callable[[float], float]
 
@@ -246,6 +249,15 @@ class OutboxDispatcher:
         self._notify(entry, True)
         return True
 
+    async def _prune_old(self) -> None:
+        """Drop finished entries after a day so the SD card database does not grow forever."""
+        try:
+            await asyncio.to_thread(
+                self._outbox.prune_terminal, finished_before=self._clock() - KEEP_FINISHED_SECONDS
+            )
+        except Exception:  # noqa: BLE001 - housekeeping must never stop dispatching
+            logger.warning("Could not prune old outbox entries")
+
     async def run_cube(
         self,
         cube: str,
@@ -261,7 +273,11 @@ class OutboxDispatcher:
             or poll_interval_seconds <= 0
         ):
             raise ValidationError("Outbox poll interval must be positive and finite")
+        next_prune = 0.0
         while not stop.is_set():
+            if self._clock() >= next_prune:
+                next_prune = self._clock() + PRUNE_INTERVAL_SECONDS
+                await self._prune_old()
             if await self.dispatch_next(cube):
                 await asyncio.sleep(0)
                 continue

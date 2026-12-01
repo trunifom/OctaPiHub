@@ -314,3 +314,34 @@ def test_dispatcher_does_not_retry_certificate_error_and_records_project_code(
         assert await dispatcher.dispatch_next("Licht") is False
 
     asyncio.run(scenario())
+
+
+def test_run_cube_prunes_old_finished_entries(tmp_path: Path) -> None:
+    class Spy(SQLiteOutbox):
+        pruned: list[float] = []
+
+        def prune_terminal(self, *, finished_before: float) -> int:
+            self.pruned.append(finished_before)
+            return super().prune_terminal(finished_before=finished_before)
+
+    class DummyPlugin:
+        kind = "test"
+
+        async def execute(self, action: str, parameters: Mapping[str, object]) -> None:
+            return None
+
+    async def scenario() -> None:
+        outbox = Spy(tmp_path / "state.db")
+        registry = PluginRegistry()
+        registry.register(DummyPlugin())
+        dispatcher = OutboxDispatcher(
+            RuleEngine(rule_config()), outbox, registry, clock=lambda: 200000.0
+        )
+        stop = asyncio.Event()
+        task = asyncio.create_task(dispatcher.run_cube("Licht", stop, poll_interval_seconds=0.001))
+        await asyncio.sleep(0.05)
+        stop.set()
+        await asyncio.wait_for(task, timeout=1.0)
+        assert Spy.pruned == [200000.0 - 86400.0]
+
+    asyncio.run(scenario())

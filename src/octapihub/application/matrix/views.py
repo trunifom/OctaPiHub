@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from octapihub.application.matrix.canvas import (
@@ -32,7 +31,6 @@ from octapihub.application.matrix.canvas import (
     text_columns,
 )
 from octapihub.application.matrix.state import (
-    CubeDisplay,
     DisplayState,
     battery_level,
     level_word,
@@ -878,20 +876,3 @@ def _build_registry() -> dict[str, View]:
 
 
 VIEWS: dict[str, View] = _build_registry()
-
-
-def requirements(view_id: str) -> str | None:
-    """Sensor group a view needs, or ``None``."""
-    return {
-        "compass": "compass",
-        "level": "orientation",
-        "ambient": "color",
-        "temperature": "temperature",
-        "humidity": "humidity",
-        "pressure": "pressure",
-    }.get(view_id)
-
-
-def available_cube_summary(cubes: Sequence[CubeDisplay]) -> str:
-    """Plain text with the cube names, used in descriptions and logs."""
-    return ", ".join(cube.name for cube in cubes)

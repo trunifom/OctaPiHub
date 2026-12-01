@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import math
+import threading
 from collections.abc import Callable, Mapping, Sequence
 from typing import Protocol, TypeVar, cast
 
@@ -27,6 +28,9 @@ from octapihub.core.config import SenseHatVersion
 from octapihub.core.errors import SenseHatError, SenseHatFeatureUnavailable, ValidationError
 
 T = TypeVar("T")
+
+
+_BUS_LOCK = threading.RLock()
 
 
 class _InputEventApi(Protocol):
@@ -617,7 +621,9 @@ class SenseHatAdapter(SenseHatPort):
     @staticmethod
     def _hardware_call(operation: str, action: Callable[[], T]) -> T:
         try:
-            return action()
+            # One I2C bus: the sensor worker and the LED display run in different threads.
+            with _BUS_LOCK:
+                return action()
         except (OSError, RuntimeError) as exc:
             raise SenseHatError(
                 "Sense HAT hardware operation failed",

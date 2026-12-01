@@ -52,6 +52,7 @@ from octapihub.core.errors import (
     ValidationError,
 )
 from octapihub.core.logging_support import LogRing, Redactor
+from octapihub.core.resilience import install_loop_handler
 from octapihub.core.timezone import LiveTimeZone, TimeSettings
 from octapihub.core.timezone import known_names as timezone_names
 from octapihub.core.watchdog import Watchdog
@@ -396,6 +397,7 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         music_task: asyncio.Task[None] | None = None
         if manage_service:
+            install_loop_handler(asyncio.get_running_loop())
             # One failing part must never stop the others or the web interface itself.
             await _guarded_start(backend, "Sense HAT", backend.sense_hat.start)
             if backend.hue is not None:

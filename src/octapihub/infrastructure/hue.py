@@ -12,7 +12,7 @@ import re
 import ssl
 import threading
 import time
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -437,23 +437,6 @@ class HueBridgeClient:
                 details={"error_count": len(errors)},
             )
         return cast(dict[str, object], payload)
-
-
-class HueActionPlugin:
-    """Expose the supported Hue scene operation through the action-plugin contract."""
-
-    kind = "hue"
-
-    def __init__(self, client: HueBridgeClient) -> None:
-        self._client = client
-
-    async def execute(self, action: str, parameters: Mapping[str, object]) -> None:
-        if action != "scene.activate":
-            raise ValidationError("Unsupported Hue action")
-        scene_id = parameters.get("scene_id")
-        if not isinstance(scene_id, str):
-            raise ValidationError("Hue scene action requires a string scene_id")
-        await self._client.recall_scene(scene_id)
 
 
 def _parse_light_events(text: str) -> list[tuple[str, bool]]:
