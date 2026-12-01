@@ -477,6 +477,25 @@ def check_devices(ctx: Context) -> list[Result]:
     return results
 
 
+def check_matter(ctx: Context) -> list[Result]:
+    """Check Node.js and @matter/main when the local Matter Bridge is enabled."""
+    if ctx.config is None or not ctx.config.matter.enabled:
+        return [_skip("Matter", "Lokale Matter-Bridge", "In der Konfiguration ausgeschaltet.")]
+    from octapihub.infrastructure.matter.bridge_runner import probe_matter_runtime
+
+    ok, detail = probe_matter_runtime()
+    return [
+        _ok("Matter", "Lokale Matter-Bridge (Node.js / @matter/main)", detail)
+        if ok
+        else _fail(
+            "Matter",
+            "Lokale Matter-Bridge (Node.js / @matter/main)",
+            detail,
+            "Node.js (>= 20) und @matter/main installieren (CH-MAT-002).",
+        )
+    ]
+
+
 def check_time(ctx: Context) -> list[Result]:
     if not ctx.probe.is_posix():
         return [_skip("Zeit", "Uhr", "nur unter Linux prüfbar")]
@@ -509,6 +528,7 @@ CHECKS: tuple[Check, ...] = (
     check_music,
     check_devices,
     check_time,
+    check_matter,
 )
 
 _MARK = {Status.OK: "[ OK ]", Status.WARN: "[WARN]", Status.FAIL: "[FEHL]", Status.SKIP: "[ -- ]"}

@@ -34,6 +34,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "octapihub.web" = ["templates/*.html", "static/*", "help/*.md"]
+"octapihub.infrastructure.matter" = ["*.mjs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

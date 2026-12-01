@@ -78,6 +78,8 @@ def register_smarthome_routes(
             "content_type_labels": sf.CONTENT_TYPE_LABELS,
             "qos_labels": sf.QOS_LABELS,
             "live": False,
+            "matter": backend.matter.status if backend.matter is not None else None,
+            "matter_cfg": backend.settings.config.matter,
         }
 
     def sf_row_keys(values: dict[str, str], group: str) -> list[str]:
@@ -91,6 +93,74 @@ def register_smarthome_routes(
     @app.get("/smarthome", response_class=HTMLResponse)
     def smarthome_page(request: Request) -> Response:
         return page(request, "smarthome.html", "smarthome", **context(current_form(), {}, None))
+
+    @app.post("/smarthome/matter", response_class=HTMLResponse)
+    async def smarthome_matter_action(request: Request) -> Response:
+        submitted, supplied = await read_form(request)
+        action = submitted.get("action", "")
+
+        def respond(
+            status: int, level: str, title: str, detail: str = "", code: str = ""
+        ) -> Response:
+            banner = {"level": level, "title": title, "detail": detail, "code": code}
+            return page(
+                request,
+                "smarthome.html",
+                "smarthome",
+                status,
+                **context(current_form(), {}, banner),
+            )
+
+        problem = access_problem(backend.token, supplied)
+        if problem is not None:
+            status, title, detail, code = problem
+            return respond(status, "error", title, detail, code)
+
+        if action == "matter-reset":
+            if backend.matter is None:
+                return respond(
+                    503,
+                    "error",
+                    "Lokale Matter-Bridge ist in diesem Modus nicht aktiv",
+                    "Starten Sie die Oberfläche mit einer Konfigurationsdatei.",
+                    "CH-MAT-001",
+                )
+            await backend.matter.reset_passcode()
+            return respond(
+                200,
+                "ok",
+                "Neuer Matter-Einrichtungscode erzeugt",
+                "Scannen Sie den neuen QR-Code oder geben Sie den 11-stelligen Code in Google Home "
+                "ein.",
+            )
+
+        cfg = backend.settings.config.matter
+        port_text = submitted.get("matter.port", str(cfg.port)).strip()
+        if not port_text.isdigit():
+            return respond(
+                422,
+                "error",
+                "Ungültiger Matter-Port",
+                "Bitte eine Zahl von 1 bis 65535 eingeben.",
+                "CH-CFG-002",
+            )
+        table = {
+            "enabled": submitted.get("matter.enabled") == "on",
+            "device_name": submitted.get("matter.device_name", cfg.device_name),
+            "port": int(port_text),
+            "discriminator": cfg.discriminator,
+            "vendor_id": cfg.vendor_id,
+            "product_id": cfg.product_id,
+            "expose_cubes": submitted.get("matter.expose_cubes") == "on",
+            "expose_sensors": submitted.get("matter.expose_sensors") == "on",
+        }
+        try:
+            await backend.settings.apply_matter(table)
+        except OctaPiHubError as exc:
+            return respond(
+                422, "error", "Matter-Einstellungen ungültig", exc.user_message, exc.error_code
+            )
+        return respond(200, "ok", "Matter-Einstellungen gespeichert und angewendet")
 
     @app.post("/smarthome", response_class=HTMLResponse)
     async def smarthome_action(request: Request) -> Response:

@@ -16,6 +16,7 @@ from octapihub.application.backup import SECTION_ORDER, Bundle, prepare_section
 from octapihub.application.cube_service import CubeService
 from octapihub.application.hue_service import HueService
 from octapihub.application.matrix.service import MatrixDisplayService
+from octapihub.application.matter_bridge import MatterBridgeService
 from octapihub.application.music.service import MusicService
 from octapihub.application.sense_hat_service import SenseHatService
 from octapihub.application.smarthome import SmartHomeService, secret_key
@@ -27,6 +28,7 @@ from octapihub.core.config import (
     with_face_labels_table,
     with_hue_table,
     with_mappings_table,
+    with_matter_table,
     with_music_table,
     with_sense_hat_table,
     with_smarthome_table,
@@ -78,6 +80,7 @@ class SettingsManager:
         smarthome: SmartHomeService | None = None,
         secrets: SecretWriter | None = None,
         time_settings: TimeSettings | None = None,
+        matter: MatterBridgeService | None = None,
     ) -> None:
         self._path = Path(path)
         self._config = config
@@ -89,6 +92,7 @@ class SettingsManager:
         self._smarthome = smarthome
         self._secrets = secrets
         self._time = time_settings
+        self._matter = matter
         self._lock = asyncio.Lock()
 
     @property
@@ -178,6 +182,8 @@ class SettingsManager:
             self._config = candidate
             if self._cubes is not None:
                 await self._cubes.reconfigure(candidate)
+            if self._matter is not None:
+                await self._matter.reconfigure(candidate)
             logger.info("Cube list saved: %d cube(s)", len(candidate.cubes))
             return candidate
 
@@ -449,6 +455,18 @@ class SettingsManager:
             if self._smarthome is not None:
                 self._smarthome.reconfigure(candidate.smarthome)
             logger.info("Smart-home settings saved and applied")
+            return candidate
+
+    async def apply_matter(self, table: Mapping[str, object]) -> AppConfig:
+        """Validate, save, and apply local Matter Bridge settings."""
+        async with self._lock:
+            candidate = with_matter_table(self._config, table)
+            await asyncio.to_thread(self._backup_file)
+            await asyncio.to_thread(save_config, self._path, candidate)
+            self._config = candidate
+            if self._matter is not None:
+                await self._matter.reconfigure(candidate)
+            logger.info("Matter bridge settings saved and applied")
             return candidate
 
     async def apply_timezone(self, name: str) -> AppConfig:

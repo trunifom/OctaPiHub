@@ -12,6 +12,7 @@ from octapihub.application.cube_service import CubeActivity, CubeService
 from octapihub.application.hue_service import HueService
 from octapihub.application.matrix.builder import DisplayStateBuilder
 from octapihub.application.matrix.service import MatrixDisplayService
+from octapihub.application.matter_bridge import MatterBridgeService
 from octapihub.application.music.service import MusicService
 from octapihub.application.outbox import OutboxDispatcher
 from octapihub.application.plugins import (
@@ -34,6 +35,7 @@ from octapihub.infrastructure.ble.protocol import (
     supports_orientation_notifications,
 )
 from octapihub.infrastructure.hue import HueBridgeClient, HueBridgeSettings, pair_bridge
+from octapihub.infrastructure.matter.bridge_runner import NodeMatterBridgeRunner
 from octapihub.infrastructure.music.library import LibraryResolver
 from octapihub.infrastructure.music.media import MediaRegistry, MediaUrls
 from octapihub.infrastructure.music.players import DefaultPlayerFactory
@@ -120,6 +122,27 @@ def build_music_service(
     urls = MediaUrls(registry, port=port, configured_host=media_host)
     service = MusicService(config.music, DefaultPlayerFactory(urls), LibraryResolver())
     return service, registry
+
+
+def build_matter_bridge(
+    config: AppConfig,
+    secrets_path: str | Path = "secrets.env",
+    data_dir: str | Path = "data",
+    *,
+    secrets_store: SecretsFile | None = None,
+    cubes: CubeService | None = None,
+    sense_hat: SenseHatService | None = None,
+) -> MatterBridgeService:
+    """Create the 100 % local Matter 1.2 Bridge service (Google Home / Nest Hub)."""
+    store = secrets_store or SecretsFile(secrets_path)
+    return MatterBridgeService(
+        config,
+        store.get,
+        store.set,
+        NodeMatterBridgeRunner(data_dir),
+        cubes=cubes,
+        sense_hat=sense_hat,
+    )
 
 
 def build_smarthome_service(

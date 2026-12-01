@@ -20,6 +20,7 @@ from octapihub.composition import (
     build_cube_service,
     build_hue_service,
     build_matrix_service,
+    build_matter_bridge,
     build_music_service,
     build_sense_hat_service,
     build_smarthome_service,
@@ -328,6 +329,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             clock=time_settings.now,
             ble_lock=ble_lock,
         )
+        matter = build_matter_bridge(
+            config,
+            args.secrets,
+            args.data_dir,
+            secrets_store=secrets_file,
+            cubes=cubes,
+            sense_hat=service,
+        )
         system = SystemInfoReader(args.data_dir)
         matrix = build_matrix_service(
             config, service, cubes, hue, host_level_from(system), music, time_settings.now
@@ -344,6 +353,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 smarthome,
                 secrets_file,
                 time_settings,
+                matter=matter,
             ),
             service,
             os.environ.get(TOKEN_VARIABLE) or None,
@@ -354,6 +364,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             matrix=matrix,
             music=music,
             smarthome=smarthome,
+            matter=matter,
             time=time_settings,
             media=media,
             scanner=BleakDeviceScanner(ble_lock),

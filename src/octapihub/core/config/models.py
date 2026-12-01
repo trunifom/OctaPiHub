@@ -417,6 +417,26 @@ class SmartHomeConfig:
     actions: tuple[SmartActionConfig, ...] = ()
 
 
+DEFAULT_MATTER_PORT = 5540
+DEFAULT_MATTER_DISCRIMINATOR = 3840
+DEFAULT_MATTER_VENDOR_ID = 0xFFF1
+DEFAULT_MATTER_PRODUCT_ID = 0x8001
+
+
+@dataclass(frozen=True, slots=True)
+class MatterConfig:
+    """100 % local Matter Bridge settings (passcode lives in secrets.env)."""
+
+    enabled: bool = False
+    port: int = DEFAULT_MATTER_PORT
+    discriminator: int = DEFAULT_MATTER_DISCRIMINATOR
+    vendor_id: int = DEFAULT_MATTER_VENDOR_ID
+    product_id: int = DEFAULT_MATTER_PRODUCT_ID
+    expose_cubes: bool = True
+    expose_sensors: bool = True
+    device_name: str = "OctaPiHub"
+
+
 @dataclass(frozen=True, slots=True)
 class FaceLabelConfig:
     """A name and/or colour a person gave to one cube face or joystick direction."""
@@ -441,4 +461,5 @@ class AppConfig:
     music: MusicConfig = field(default_factory=MusicConfig)
     face_labels: tuple[FaceLabelConfig, ...] = ()
     smarthome: SmartHomeConfig = field(default_factory=SmartHomeConfig)
+    matter: MatterConfig = field(default_factory=MatterConfig)
     timezone: str = ""  # "" = use the system's time zone

@@ -84,6 +84,12 @@ TEXTS: dict[str, str] = {
     "a.*.service": "Home Assistant: Bereich und Dienst, zum Beispiel light.turn_on oder scene.turn_on. Zu finden in Home Assistant unter Entwicklerwerkzeuge → Aktionen.",
     "a.*.entity_id": "Home Assistant: das Gerät, auf das der Dienst wirkt, zum Beispiel light.schreibtisch. Leer, wenn der Dienst kein Gerät braucht.",
     "a.*.data": 'Home Assistant: zusätzliche Angaben als JSON-Objekt, zum Beispiel {"brightness": 120}. Muss gültiges JSON sein.',
+    "matter.enabled": "Schaltet die lokale Matter-1.2-Bridge ein. So erscheinen Ihre Würfel und Sensoren ohne Cloud-Umweg direkt in Google Home / auf Ihrem Nest Hub.",
+    "matter.device_name": "Name der Bridge in der Google Home App (Standard: OctaPiHub).",
+    "matter.port": "Lokaler UDP/TCP-Port der Matter-Bridge (Standard: 5540).",
+    "matter.expose_cubes": "Legt pro Würfel und Seite (1–8) einen Matter-Endpunkt an, den Google-Home-Routinen auslesen oder auslösen können.",
+    "matter.expose_sensors": "Stellt Sense-HAT-Temperatur, Luftfeuchtigkeit und Luftdruck lokal als Matter-Sensoren bereit.",
+    "token-matter": "Dasselbe Zugriffs-Token wie überall: Es steht in /etc/octapihub/octapihub.env hinter OCTAPIHUB_WEB_TOKEN=.",
     "a.*.remove": "Häkchen setzen und speichern, um diese Aktion zu entfernen. Würfelseiten, die sie nutzen, zeigen danach „nicht mehr vorhanden“.",
     "help-q": "Suchbegriff für die Hilfe, mindestens zwei Zeichen, zum Beispiel „Token“, „Bluetooth“ oder ein Fehlercode wie CH-MUS-002. Gesucht wird in allen Dokumenten und in den Fehlercodes.",
     # ----- Sichern

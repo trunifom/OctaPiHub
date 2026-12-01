@@ -396,6 +396,27 @@ _ENTRIES = (
         "Weniger Daten senden (zum Beispiel eine kleinere Export-Datei).",
     ),
     _e(
+        "CH-MAT-001",
+        "Matter / Google Home",
+        "Lokale Matter-Bridge fehlgeschlagen",
+        "Die lokale Matter-Bridge für Google Home / Nest Hub ist nicht bereit.",
+        "Prüfen Sie den Bridge-Status unter Smart Home und im Systemprotokoll.",
+    ),
+    _e(
+        "CH-MAT-002",
+        "Matter / Google Home",
+        "Node.js oder @matter/main fehlt",
+        "Die lokale Matter-Bridge benötigt Node.js (>= 20) und das Paket @matter/main.",
+        "Installieren Sie Node.js und @matter/main wie in der Installationsanleitung beschrieben.",
+    ),
+    _e(
+        "CH-MAT-003",
+        "Matter / Google Home",
+        "Matter-Einrichtungscode ungültig",
+        "Der 8-stellige Matter-Code konnte nicht gelesen oder erzeugt werden.",
+        "Lassen Sie auf der Seite Smart Home einen neuen Matter-Code erzeugen.",
+    ),
+    _e(
         "CH-WEB-500",
         "Weboberfläche",
         "Interner Fehler",

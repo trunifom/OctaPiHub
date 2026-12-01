@@ -37,6 +37,7 @@ from octapihub.application.cube_templates import TEMPLATES, template_by_id, temp
 from octapihub.application.hue_service import HueService
 from octapihub.application.matrix.service import MatrixDisplayService
 from octapihub.application.matrix.views import VIEWS
+from octapihub.application.matter_bridge import MatterBridgeService
 from octapihub.application.music.service import MusicService
 from octapihub.application.sense_hat import JoystickAction, JoystickDirection
 from octapihub.application.sense_hat_service import SenseHatService
@@ -134,6 +135,7 @@ class WebBackend:
     media: MediaRegistry | None = None
     scanner: DeviceScanner | None = None
     smarthome: SmartHomeService | None = None
+    matter: MatterBridgeService | None = None
     startup_warnings: list[str] = field(default_factory=list)
     watchdog: Watchdog | None = None
     discover_cast: Callable[[], Awaitable[list[str]]] | None = None
@@ -415,6 +417,8 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
                 await _guarded_start(backend, "LED-Anzeige", backend.matrix.start)
             if backend.cubes is not None:
                 await _guarded_start(backend, "Würfel", backend.cubes.start)
+            if backend.matter is not None:
+                await _guarded_start(backend, "Matter-Bridge", backend.matter.start)
             if backend.music is not None:
                 music_task = asyncio.get_running_loop().create_task(
                     _watch_music(backend.music), name="music-status"
@@ -431,6 +435,8 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
                 with contextlib.suppress(asyncio.CancelledError):
                     await music_task
             if manage_service:
+                if backend.matter is not None:
+                    await backend.matter.stop()
                 if backend.cubes is not None:
                     await backend.cubes.stop()
                 if backend.hue is not None:
@@ -1605,6 +1611,11 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
             return JSONResponse({"error": "Würfelsteuerung nicht aktiv"}, status_code=409)
         backend.cubes.set_paused(body["paused"])
         return JSONResponse({"ok": True, "paused": backend.cubes.paused})
+
+    @app.get("/kiosk", response_class=HTMLResponse)
+    def kiosk_page(request: Request) -> Response:
+        """Standalone live dashboard for Google Nest Hub or wall tablets."""
+        return page(request, "kiosk.html", "kiosk")
 
     @app.get("/healthz")
     def healthz() -> dict[str, object]:

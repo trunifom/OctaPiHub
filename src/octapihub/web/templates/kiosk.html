@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OctaPiHub Kiosk</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <style>
+    body.kiosk { margin: 0; padding: 1.2rem; background: #0f1419; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .kiosk-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; border-bottom: 1px solid #334155; padding-bottom: 0.6rem; }
+    .kiosk-clock { font-size: 2.2rem; font-weight: 700; letter-spacing: 0.03em; }
+    .kiosk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+    .kiosk-card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 1rem; }
+    .kiosk-card h2 { margin: 0 0 0.6rem; font-size: 1.05rem; color: #cbd5e1; }
+  </style>
+</head>
+<body class="kiosk" data-live="1" data-timezone="{{ time_zone_name|default('Europe/Zurich') }}">
+  <header class="kiosk-head">
+    <h1 style="margin:0; font-size:1.4rem;">OctaPiHub</h1>
+    <div class="kiosk-clock" id="live-clock">{{ now_text }}</div>
+  </header>
+  <main class="kiosk-grid">
+    <section class="kiosk-card" aria-label="Raumklima">
+      <h2>Raumklima</h2>
+      <div id="live-cards">{% include "_cards.html" %}</div>
+    </section>
+    <section class="kiosk-card" aria-label="Würfel">
+      <h2>Würfel</h2>
+      <div id="live-cubes-mini">{% include "_cubes_mini.html" %}</div>
+    </section>
+    <section class="kiosk-card" aria-label="Licht">
+      <h2>Licht (Hue)</h2>
+      <div id="live-hue-mini">{% include "_hue_mini.html" %}</div>
+    </section>
+    <section class="kiosk-card" aria-label="Musik">
+      <h2>Musik</h2>
+      <div id="live-music-mini">{% include "_music_mini.html" %}</div>
+    </section>
+  </main>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

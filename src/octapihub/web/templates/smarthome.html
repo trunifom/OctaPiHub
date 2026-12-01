@@ -29,6 +29,48 @@
 </div>
 {% endif %}
 
+<form method="post" action="/smarthome/matter" id="matter-form" novalidate>
+  <section class="panel" aria-labelledby="matter-title">
+    <div class="panel-head">
+      <h2 id="matter-title">Google Home / Nest Hub (100&nbsp;% lokal über Matter)</h2>
+      <p class="muted">Verbindet OctaPiHub ohne Cloud und ohne zusätzliche Zentrale direkt im lokalen WLAN mit Ihrem Google Nest Hub als Matter-Steuerzentrale.</p>
+    </div>
+    <div class="fields-2">
+      <label class="toggle"><input type="checkbox" name="matter.enabled" value="on"{% if matter_cfg.enabled %} checked{% endif %}> <span>Lokale Matter-Bridge aktivieren</span></label>
+      <div class="field">
+        <label for="f-matter.device_name">Gerätename in Google Home</label>
+        <input type="text" name="matter.device_name" id="f-matter.device_name" value="{{ matter_cfg.device_name }}">
+      </div>
+      <div class="field">
+        <label for="f-matter.port">Matter-Port</label>
+        <input type="text" name="matter.port" id="f-matter.port" inputmode="numeric" value="{{ matter_cfg.port }}">
+      </div>
+      <label class="check"><input type="checkbox" name="matter.expose_cubes" value="on"{% if matter_cfg.expose_cubes %} checked{% endif %}> <span>Würfelseiten (1–8) als Matter-Schalter freigeben</span></label>
+      <label class="check"><input type="checkbox" name="matter.expose_sensors" value="on"{% if matter_cfg.expose_sensors %} checked{% endif %}> <span>Sense-HAT-Sensoren (Temp/Feuchte/Druck) freigeben</span></label>
+    </div>
+    {% if matter and matter.enabled %}
+    <div class="card" style="margin-top:0.8rem;">
+      <p><strong>Status:</strong> {{ "Läuft (" ~ matter.endpoints_count ~ " Endpunkte)" if matter.running else matter.state }}{% if matter.last_error %} – {{ matter.last_error }} (<code>{{ matter.last_error_code }}</code>){% endif %}</p>
+      {% if matter.manual_code %}
+      <p><strong>11-stelliger Kopplungscode:</strong> <code>{{ matter.manual_code }}</code> &nbsp; | &nbsp; <strong>QR-Payload:</strong> <code>{{ matter.qr_payload }}</code></p>
+      <div>{{ matter.qr_svg|safe }}</div>
+      <p class="help">In der Google Home App: <em>+ Hinzufügen → Gerät → Matter-fähiges Gerät</em> und QR-Code scannen oder den 11-stelligen Code eingeben. Das Kiosk-Dashboard für Ihren Nest Hub finden Sie unter <a href="/kiosk">/kiosk</a>.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="field field-token" style="margin-top:0.8rem;">
+      <label for="f-token-matter">Zugriffs-Token</label>
+      <input type="password" name="token" id="f-token-matter" autocomplete="current-password" placeholder="{{ 'Token eingeben' if writable else 'Nicht eingerichtet' }}"{% if not writable %} disabled{% endif %}>
+    </div>
+    <div class="btn-row">
+      <button type="submit" name="action" value="matter-save" class="btn btn-primary"{% if not writable %} disabled{% endif %}>Matter-Einstellungen speichern</button>
+      {% if matter and matter.enabled %}
+      <button type="submit" name="action" value="matter-reset" class="btn"{% if not writable %} disabled{% endif %}>Neuen Kopplungscode erzeugen</button>
+      {% endif %}
+    </div>
+  </section>
+</form>
+
 <form method="post" action="/smarthome" id="smarthome-form" novalidate>
   <button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">Speichern</button>
 

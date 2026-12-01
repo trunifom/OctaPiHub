@@ -30,6 +30,7 @@ ACTIONS: dict[str, str] = {
     "/light": "Licht-Einstellungen oder Licht-Aktion",
     "/music": "Musik-Einstellungen oder Wiedergabe",
     "/smarthome": "Smart-Home-Einstellungen oder Aktion",
+    "/smarthome/matter": "Lokale Matter-Bridge geändert",
     "/settings/time": "Zeitzone geändert",
     "/settings": "Einstellungen gespeichert",
     "/backup": "Sicherung, Export oder Import",

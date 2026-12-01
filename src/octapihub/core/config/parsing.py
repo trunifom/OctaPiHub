@@ -21,6 +21,10 @@ from octapihub.core.config.models import (
     _TIME_PATTERN,
     CUBE_FACES,
     DEFAULT_DEBOUNCE_MS,
+    DEFAULT_MATTER_DISCRIMINATOR,
+    DEFAULT_MATTER_PORT,
+    DEFAULT_MATTER_PRODUCT_ID,
+    DEFAULT_MATTER_VENDOR_ID,
     HOLDER_FACE,
     JOYSTICK_FACES,
     JOYSTICK_SOURCE,
@@ -46,6 +50,7 @@ from octapihub.core.config.models import (
     CubeRole,
     FaceLabelConfig,
     HueConfig,
+    MatterConfig,
     MusicConfig,
     MusicTargetConfig,
     MusicTargetKind,
@@ -130,7 +135,7 @@ def parse_config(data: object) -> AppConfig:
     if schema_version >= 6:
         allowed_root_keys.add("music")
     if schema_version >= 7:
-        allowed_root_keys.update({"face_labels", "smarthome", "timezone"})
+        allowed_root_keys.update({"face_labels", "smarthome", "matter", "timezone"})
     _check_keys(root, allowed_root_keys, "root")
 
     bluetooth_table = _require_table(root.get("bluetooth"), "bluetooth")
@@ -197,6 +202,7 @@ def parse_config(data: object) -> AppConfig:
     smarthome = (
         _parse_smarthome(root.get("smarthome", {})) if schema_version >= 7 else SmartHomeConfig()
     )
+    matter = _parse_matter(root.get("matter", {})) if schema_version >= 7 else MatterConfig()
 
     return AppConfig(
         schema_version=SUPPORTED_SCHEMA_VERSION,
@@ -209,6 +215,7 @@ def parse_config(data: object) -> AppConfig:
         music=music,
         face_labels=face_labels,
         smarthome=smarthome,
+        matter=matter,
         timezone=timezone,
     )
 
@@ -1098,6 +1105,15 @@ def _require_finite_number(value: object, field: str) -> float:
     return number
 
 
+def _require_int_range(value: object, field: str, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+        raise ValidationError(
+            f"{field} must be an integer from {minimum} to {maximum}",
+            details={"field": field},
+        )
+    return value
+
+
 def _check_keys(table: Mapping[str, object], allowed: set[str], field: str) -> None:
     unknown = set(table) - allowed
     if unknown:
@@ -1105,3 +1121,48 @@ def _check_keys(table: Mapping[str, object], allowed: set[str], field: str) -> N
             "Configuration contains unsupported fields",
             details={"field": field, "unknown_fields": sorted(unknown)},
         )
+
+
+def _parse_matter(value: object) -> MatterConfig:
+    table = _require_table(value, "matter")
+    _check_keys(
+        table,
+        {
+            "enabled",
+            "port",
+            "discriminator",
+            "vendor_id",
+            "product_id",
+            "expose_cubes",
+            "expose_sensors",
+            "device_name",
+        },
+        "matter",
+    )
+    enabled = _require_bool(table.get("enabled", False), "matter.enabled")
+    port = _require_int_range(table.get("port", DEFAULT_MATTER_PORT), "matter.port", 1, 65535)
+    discriminator = _require_int_range(
+        table.get("discriminator", DEFAULT_MATTER_DISCRIMINATOR), "matter.discriminator", 0, 4095
+    )
+    vendor_id = _require_int_range(
+        table.get("vendor_id", DEFAULT_MATTER_VENDOR_ID), "matter.vendor_id", 1, 65535
+    )
+    product_id = _require_int_range(
+        table.get("product_id", DEFAULT_MATTER_PRODUCT_ID), "matter.product_id", 1, 65535
+    )
+    expose_cubes = _require_bool(table.get("expose_cubes", True), "matter.expose_cubes")
+    expose_sensors = _require_bool(table.get("expose_sensors", True), "matter.expose_sensors")
+    device_name = (
+        _single_line(table.get("device_name", "OctaPiHub"), "matter.device_name", maximum=32)
+        or "OctaPiHub"
+    )
+    return MatterConfig(
+        enabled=enabled,
+        port=port,
+        discriminator=discriminator,
+        vendor_id=vendor_id,
+        product_id=product_id,
+        expose_cubes=expose_cubes,
+        expose_sensors=expose_sensors,
+        device_name=device_name,
+    )

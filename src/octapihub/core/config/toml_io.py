@@ -16,6 +16,7 @@ from octapihub.core.config.models import (
     MAX_CUBES,
     AppConfig,
     HueConfig,
+    MatterConfig,
     MusicConfig,
     RuleConditionConfig,
     RuleMappingConfig,
@@ -28,6 +29,7 @@ from octapihub.core.config.parsing import (
     _parse_face_labels,
     _parse_hue,
     _parse_mappings,
+    _parse_matter,
     _parse_music,
     _parse_sense_hat,
     _parse_smarthome,
@@ -238,6 +240,25 @@ def smarthome_table(smarthome: SmartHomeConfig) -> dict[str, object]:
     }
 
 
+def matter_table(matter: MatterConfig) -> dict[str, object]:
+    """Return the local Matter bridge settings as a plain TOML-shaped table."""
+    return {
+        "enabled": matter.enabled,
+        "port": matter.port,
+        "discriminator": matter.discriminator,
+        "vendor_id": matter.vendor_id,
+        "product_id": matter.product_id,
+        "expose_cubes": matter.expose_cubes,
+        "expose_sensors": matter.expose_sensors,
+        "device_name": matter.device_name,
+    }
+
+
+def with_matter_table(config: AppConfig, table: Mapping[str, object]) -> AppConfig:
+    """Return ``config`` with replaced, fully validated Matter settings."""
+    return replace(config, matter=_parse_matter(table))
+
+
 def with_smarthome_table(config: AppConfig, table: Mapping[str, object]) -> AppConfig:
     """Return ``config`` with replaced, fully validated smart-home settings.
 
@@ -398,6 +419,7 @@ def _serialize_config(config: AppConfig) -> str:
         "music": music_table(config.music),
         "face_labels": face_labels_table(config),
         "smarthome": smarthome_table(config.smarthome),
+        "matter": matter_table(config.matter),
         "timezone": config.timezone,
     }
     validated = parse_config(data)
@@ -441,6 +463,22 @@ def _serialize_config(config: AppConfig) -> str:
                     *([f"delay_seconds = {action.delay_seconds}"] if action.delay_seconds else []),
                 ]
             )
+    if validated.matter != MatterConfig():
+        m = validated.matter
+        lines.extend(
+            [
+                "",
+                "[matter]",
+                f"enabled = {_toml_value(m.enabled)}",
+                f"port = {m.port}",
+                f"discriminator = {m.discriminator}",
+                f"vendor_id = {m.vendor_id}",
+                f"product_id = {m.product_id}",
+                f"expose_cubes = {_toml_value(m.expose_cubes)}",
+                f"expose_sensors = {_toml_value(m.expose_sensors)}",
+                f"device_name = {_toml_string(m.device_name)}",
+            ]
+        )
     for connection in validated.smarthome.connections:
         lines.extend(
             [

@@ -189,6 +189,30 @@ class SmartHomeNotConfiguredError(SmartHomeError):
     default_user_message = "Diese Smart-Home-Aktion ist nicht (mehr) eingerichtet."
 
 
+class MatterError(OctaPiHubError):
+    """The local Matter bridge could not be started or encountered an error."""
+
+    code = "CH-MAT-001"
+    default_user_message = "Die lokale Matter-Bridge konnte nicht gestartet werden."
+    retryable: ClassVar[bool] = False
+
+
+class MatterRuntimeMissingError(MatterError):
+    """Node.js or the @matter/main package is not installed on this device."""
+
+    code = "CH-MAT-002"
+    default_user_message = (
+        "Für die lokale Matter-Bridge fehlen Node.js oder das Paket @matter/main."
+    )
+
+
+class MatterCommissioningError(MatterError):
+    """The Matter setup PIN or commissioning data is invalid."""
+
+    code = "CH-MAT-003"
+    default_user_message = "Der Matter-Einrichtungscode ist ungültig oder abgelaufen."
+
+
 class PluginError(OctaPiHubError):
     """A plugin could not be loaded, validated or resolved."""
 
