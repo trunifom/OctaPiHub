@@ -43,6 +43,7 @@ from octapihub.core.timezone import TimeSettings
 from octapihub.core.watchdog import Watchdog
 from octapihub.infrastructure.ble.bleak_transport import BleakDeviceScanner
 from octapihub.infrastructure.music.cast_player import PyChromecastBackend
+from octapihub.infrastructure.music.media import MediaHttpServer
 from octapihub.infrastructure.music.mpv_player import list_audio_devices
 from octapihub.infrastructure.secrets import SecretsFile
 from octapihub.infrastructure.system_info import SystemInfoReader
@@ -304,7 +305,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             secrets_file.read()
         service = build_sense_hat_service(config, args.data_dir)
         hue = build_hue_service(config, args.secrets, secrets_store=secrets_file)
-        music, media = build_music_service(config, args.port)
+        media_server: list[MediaHttpServer] = []
+        music, media = build_music_service(
+            config, lambda: media_server[0].port if media_server else args.port
+        )
+        if args.ssl_certfile:
+            # Cast devices cannot fetch audio from a self-signed HTTPS address.
+            try:
+                plain = MediaHttpServer(media)
+            except OSError:
+                logging.getLogger(__name__).warning("Plain-HTTP media server could not start")
+            else:
+                plain.start()
+                media_server.append(plain)
         smarthome = build_smarthome_service(config, args.secrets, secrets_store=secrets_file)
         time_settings = TimeSettings(config.timezone)
         ble_lock = asyncio.Lock()

@@ -460,6 +460,7 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
             "active": active,
             "now_text": local_time_text(backend.clock(), backend.tz),
             "live": True,
+            "time_zone_name": backend.time.name,
             "startup_warnings": backend.startup_warnings,
             **live.context(),
             **extra,
@@ -774,16 +775,10 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
             if joystick in {JoystickDirection.ANY} or kind not in {"press", "long"}:
                 return bad("Unbekannte Joystick-Eingabe.")
             state = matrix.current_state()
-            if kind == "long" and joystick is JoystickDirection.MIDDLE:
-                matrix.inject(joystick, JoystickAction.PRESSED, state)
+            matrix.inject(joystick, JoystickAction.PRESSED, state)
+            if kind == "long":
                 matrix.inject(joystick, JoystickAction.HELD, state)
-                matrix.inject(joystick, JoystickAction.RELEASED, state)
-            elif joystick is JoystickDirection.MIDDLE:
-                matrix.inject(joystick, JoystickAction.PRESSED, state)
-                matrix.inject(joystick, JoystickAction.RELEASED, state)
-            else:
-                matrix.inject(joystick, JoystickAction.PRESSED, state)
-                matrix.inject(joystick, JoystickAction.RELEASED, state)
+            matrix.inject(joystick, JoystickAction.RELEASED, state)
         else:
             return bad("Unbekannte Aktion.")
         status = matrix.status

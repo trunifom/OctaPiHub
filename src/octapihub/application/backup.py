@@ -22,11 +22,14 @@ from octapihub.core.config import (
     mappings_table,
     music_table,
     sense_hat_table,
+    smarthome_table,
     with_face_labels_table,
     with_hue_table,
     with_mappings_table,
     with_music_table,
     with_sense_hat_table,
+    with_smarthome_table,
+    with_timezone,
 )
 from octapihub.core.errors import ValidationError
 
@@ -42,6 +45,8 @@ SECTION_LABELS = {
     "cube": "Ein einzelner Würfel (Zuordnung, Namen, Farben), z. B. für einen weiteren Würfel",
     "sense_hat": "Sense HAT: Sensoren, Verlauf und LED-Anzeige",
     "hue": "Hue: Verbindungseinstellungen (ohne Schlüssel)",
+    "smarthome": "Smart Home: Verbindungen und Aktionen (ohne Passwörter und Tokens)",
+    "time": "Zeitzone",
 }
 SECTION_ORDER = tuple(SECTION_LABELS)
 
@@ -100,6 +105,10 @@ def build_bundle(config: AppConfig, sections: list[str], created: datetime, cube
             history.pop("database_path", None)  # a path belongs to one installation
             table["history"] = history
             data[key] = table
+        elif key == "smarthome":
+            data[key] = smarthome_table(config.smarthome)
+        elif key == "time":
+            data[key] = config.timezone
         else:
             data[key] = hue_table(config.hue)
     bundle = {
@@ -294,6 +303,13 @@ def prepare_section(
             raise _bad("hue must be a table", "Die Hue-Einstellungen sind ungültig.")
         notes.append("Der Hue-Schlüssel wird nicht übertragen; ggf. neu verbinden.")
         return with_hue_table(config, value), notes
+    if key == "smarthome":
+        if not isinstance(value, dict):
+            raise _bad("smarthome must be a table", "Die Smart-Home-Einstellungen sind ungültig.")
+        notes.append("Passwörter und Tokens werden nicht übertragen; bitte neu eintragen.")
+        return with_smarthome_table(config, value), notes
+    if key == "time":
+        return with_timezone(config, value), notes
     raise _bad("Unknown section", "Dieser Bereich ist unbekannt.")
 
 
@@ -313,6 +329,13 @@ def describe_section(config: AppConfig, key: str) -> str:
         enabled = sum(1 for s in config.sense_hat.sensors.values() if s.enabled)
         display = "an" if config.sense_hat.matrix.enabled else "aus"
         return f"{enabled} Sensoren aktiv, Anzeige {display}"
+    if key == "smarthome":
+        return (
+            f"{len(config.smarthome.connections)} Verbindungen, "
+            f"{len(config.smarthome.actions)} Aktionen"
+        )
+    if key == "time":
+        return config.timezone or "automatisch (Systemzeitzone)"
     return "Hue " + ("an" if config.hue.enabled else "aus")
 
 

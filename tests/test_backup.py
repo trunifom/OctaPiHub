@@ -551,3 +551,36 @@ def test_log_options_of_the_command_line(tmp_path: Path) -> None:
                 root.removeHandler(handler)
                 handler.close()
         root.setLevel(level)
+
+
+def test_smarthome_and_time_sections_round_trip() -> None:
+    config = parse_config(
+        {
+            "schema_version": 7,
+            "bluetooth": {"adapter": "hci0"},
+            "timezone": "Europe/Zurich",
+            "cubes": [{"name": "Musik", "address": "AA:BB:CC:DD:EE:02", "role": "music"}],
+            "mappings": [],
+        }
+    )
+    text = backup.build_bundle(config, ["smarthome", "time"], NOW)
+    parsed = backup.parse_bundle(text)
+    assert parsed.sections["time"] == "Europe/Zurich"
+    changed, _ = backup.prepare_section(config, "time", "Europe/Berlin")
+    assert changed.timezone == "Europe/Berlin"
+    same, notes = backup.prepare_section(config, "smarthome", parsed.sections["smarthome"])
+    assert same.smarthome == config.smarthome
+    assert notes
+    with pytest.raises(ValidationError):
+        backup.prepare_section(config, "smarthome", "kaputt")
+
+
+def test_every_save_makes_a_backup_but_identical_or_broken_files_do_not(tmp_path: Path) -> None:
+    rig = Rig(tmp_path)
+    asyncio_run(rig.settings.apply_timezone("Europe/Berlin"))
+    asyncio_run(rig.settings.apply_timezone("Europe/Zurich"))
+    backups = sorted(tmp_path.glob("octapihub.toml.bak-*"))
+    assert len(backups) == 1  # same second and same content as the newest copy
+    rig.path.write_text("kaputt = [", encoding="utf-8")
+    assert rig.settings._backup_file() is None
+    assert len(list(tmp_path.glob("octapihub.toml.bak-*"))) == 1

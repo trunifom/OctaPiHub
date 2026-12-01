@@ -375,7 +375,12 @@ class MusicService:
                 other.id != target.id
                 and self._states.get(other.id, PlayerStatus()).state in _ACTIVE
             ):
-                await self._transport(other, "stop", lambda p: p.stop())
+                try:
+                    await self._transport(other, "stop", lambda p: p.stop())
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001 - an offline speaker must not block the new one
+                    logger.warning("Could not stop %s before starting %s", other.id, target.id)
         await self._transport(target, "play", lambda p: p.play(request))
         self._titles[target.id] = request.title
         self._current = target.id

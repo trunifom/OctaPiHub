@@ -289,10 +289,12 @@ class CastPlayer:
             self._ensure_monitor()
 
     async def pause(self) -> None:
-        await self._call((await self._ready()).pause)
+        async with self._lock:
+            await self._call((await self._ready()).pause)
 
     async def resume(self) -> None:
-        await self._call((await self._ready()).resume)
+        async with self._lock:
+            await self._call((await self._ready()).resume)
 
     async def stop(self) -> None:
         async with self._lock:
@@ -326,8 +328,9 @@ class CastPlayer:
         await self._start_current()
 
     async def set_volume(self, percent: int) -> None:
-        self._volume = max(0, min(100, percent))
-        await self._call((await self._ready()).set_volume, self._volume)
+        async with self._lock:
+            self._volume = max(0, min(100, percent))
+            await self._call((await self._ready()).set_volume, self._volume)
 
     async def status(self) -> PlayerStatus:
         session = self._session

@@ -93,6 +93,8 @@ TEXTS: dict[str, str] = {
     "sec.cube": "Die Belegung eines einzelnen Würfels samt Namen und Farben, ohne dessen Bluetooth-Adresse. Praktisch, um sie auf einen anderen oder neuen Würfel zu übertragen.",
     "sec.sense_hat": "Sensor-, Verlaufs- und LED-Anzeige-Einstellungen des Sense HAT. Der Speicherort der Datenbank wird nicht übernommen.",
     "sec.hue": "Die Hue-Verbindungseinstellungen (Adresse, Port, Zertifikat), ohne den geheimen Schlüssel.",
+    "sec.smarthome": "Smart-Home-Verbindungen und -Aktionen (Webhooks, MQTT, Home Assistant). Passwörter und Tokens werden nicht exportiert.",
+    "sec.time": "Die eingestellte Zeitzone (leer = Systemzeitzone).",
     "cube-name": "Welchen Würfel (oder den Joystick) Sie exportieren möchten.",
     "target-cube": "Beim Import von „Ein einzelner Würfel“: auf welchen Würfel die Belegung angewendet wird. Dessen bisherige Zuordnung wird ersetzt. Standard: der gleichnamige Würfel, sonst der erste.",
     "bundle-file": "Wählen Sie die Export-Datei (.json) von Ihrem Gerät. Ihr Inhalt erscheint darunter im Textfeld; es wird noch nichts verändert.",

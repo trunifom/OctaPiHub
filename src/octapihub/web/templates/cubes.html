@@ -155,7 +155,7 @@
           <ul class="locked-actions">{% for text in tile.locked_actions %}<li>{{ text }}</li>{% endfor %}</ul>
           <p class="help">Mehrere oder andere Aktionen: nur in der Konfigurationsdatei änderbar.</p>
           {% else %}
-          <label class="visually-hidden" for="f-{{ tile.field }}">Lichtszene für {{ cube.name }}, Seite {{ tile.face }}</label>
+          <label class="visually-hidden" for="f-{{ tile.field }}">Aktion für {{ cube.name }}, Seite {{ tile.face }}</label>
           <select name="{{ tile.field }}" id="f-{{ tile.field }}"{% if map_errors.get(tile.field) %} aria-invalid="true" aria-describedby="err-{{ tile.field }}"{% endif %}>
             <option value="">Keine Aktion</option>
             {% set ids = scene_options | map(attribute='id') | list %}

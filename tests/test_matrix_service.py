@@ -399,6 +399,20 @@ def test_missing_port_is_unavailable_until_it_shows_up() -> None:
     run(scenario())
 
 
+def test_preview_is_rendered_even_without_hardware() -> None:
+    rig = Rig()
+    rig.port = None
+
+    async def scenario() -> None:
+        await rig.service.start()
+        await until(lambda: rig.service.status.state == "unavailable")
+        await until(lambda: any(p != BLACK for p in rig.service.status.frame))
+        assert not rig.frames
+        await rig.service.stop()
+
+    run(scenario())
+
+
 def test_a_board_without_led_matrix_is_an_error_not_a_crash() -> None:
     rig = Rig()
 

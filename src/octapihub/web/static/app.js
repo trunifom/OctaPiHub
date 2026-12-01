@@ -66,7 +66,7 @@
     var f = raw / pow;
     return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * pow;
   }
-  var zone = "Europe/Zurich";
+  var zone = (document.body && document.body.dataset.timezone) || "Europe/Zurich";
   function fmtTime(ms, range) {
     var opts = range === "1h" || range === "24h"
       ? { hour: "2-digit", minute: "2-digit", timeZone: zone }

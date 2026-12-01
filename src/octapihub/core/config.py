@@ -1750,6 +1750,8 @@ def _parse_smart_action(
     def text(key: str, maximum: int = MAX_SMART_TEXT) -> str:
         return _single_line(table.get(key, ""), f"{field}.{key}", maximum=maximum)
 
+    raw_qos = table.get("qos", 0)
+    qos = raw_qos if isinstance(raw_qos, int) and not isinstance(raw_qos, bool) else -1
     action = SmartActionConfig(
         id=_slug(table.get("id"), f"{field}.id"),
         name=_single_line(table.get("name"), f"{field}.name", maximum=60, required=True),
@@ -1762,7 +1764,7 @@ def _parse_smart_action(
         topic=text("topic", 200),
         payload=text("payload"),
         retain=_require_bool(table.get("retain", False), f"{field}.retain"),
-        qos=table.get("qos", 0) if isinstance(table.get("qos", 0), int) else -1,  # type: ignore[arg-type]
+        qos=qos,
         service=text("service", 100),
         entity_id=text("entity_id", 100),
         data=text("data"),

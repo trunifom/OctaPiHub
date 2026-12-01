@@ -349,6 +349,8 @@ class MatrixDisplayService:
             self._status_state = "unavailable"
             self._port = None
             self._last_written = None
+            # Without hardware the web live preview still shows what the matrix would show.
+            self._compose(self._state_provider(), self._monotonic())
             return
         if port is not self._port:
             await self._configure(port)

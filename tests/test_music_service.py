@@ -173,6 +173,18 @@ def test_starting_music_elsewhere_stops_the_other_target_first() -> None:
     assert status_of(service, "pi").current
 
 
+def test_an_unreachable_previous_speaker_does_not_block_the_new_one() -> None:
+    factory = FakePlayerFactory(failures={"wz": {"stop": MusicTargetError}})
+    service, factory, _ = make(factory=factory)
+
+    async def scenario() -> None:
+        await service.execute("play", {"playlist": "morgen"})
+        await service.execute("play", {"playlist": "jazz", "target": "pi"})
+
+    run(scenario())
+    assert status_of(service, "pi").state is PlayerState.PLAYING
+
+
 @pytest.mark.parametrize(
     ("params", "message"),
     [

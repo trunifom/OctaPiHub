@@ -100,7 +100,10 @@ def build_hue_service(
     return HueService(config.hue, secrets_store or SecretsFile(secrets_path), make_gateway, pair)
 
 
-def build_music_service(config: AppConfig, port: int = 8080) -> tuple[MusicService, MediaRegistry]:
+def build_music_service(
+    config: AppConfig,
+    port: int | Callable[[], int] = 8080,
+) -> tuple[MusicService, MediaRegistry]:
     """Create the music service with real players; ``port`` is where this program serves files.
 
     The registry is returned as well because the web layer serves ``/media/<token>`` from it.
@@ -199,7 +202,7 @@ def build_matrix_service(
         return tuple(m.face for m in current.mappings if m.cube == JOYSTICK_SOURCE)
 
     builder = DisplayStateBuilder(
-        lambda: config.cubes,
+        lambda: cubes.config.cubes if cubes is not None else config.cubes,
         sense,
         cubes,
         hue,

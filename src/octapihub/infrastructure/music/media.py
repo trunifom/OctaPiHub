@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import ipaddress
 import mimetypes
+import re
 import secrets
 import socket
+import threading
 import time
 from collections.abc import Callable
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from octapihub.core.errors import MusicNotConfiguredError, MusicSourceError
@@ -74,6 +77,7 @@ class MediaRegistry:
         self._clock = clock
         self._token_factory = token_factory
         self._items: dict[str, tuple[Path, float]] = {}
+        self._guard = threading.RLock()  # the web server and a plain-HTTP media server share it
 
     def _root(self) -> Path:
         library = self._library_dir().strip()
@@ -111,27 +115,29 @@ class MediaRegistry:
                 "File is not a music file inside the library",
                 user_message="Diese Datei liegt nicht im Musikordner oder ist keine Musikdatei.",
             )
-        self._expire()
-        for token, (known, _expires) in self._items.items():
-            if known == resolved:
-                self._items[token] = (resolved, self._clock() + self._ttl)
-                return token
-        if len(self._items) >= MAX_TOKENS:
-            oldest = min(self._items, key=lambda t: self._items[t][1])
-            del self._items[oldest]
-        token = self._token_factory()
-        self._items[token] = (resolved, self._clock() + self._ttl)
-        return token
+        with self._guard:
+            self._expire()
+            for token, (known, _expires) in self._items.items():
+                if known == resolved:
+                    self._items[token] = (resolved, self._clock() + self._ttl)
+                    return token
+            if len(self._items) >= MAX_TOKENS:
+                oldest = min(self._items, key=lambda t: self._items[t][1])
+                del self._items[oldest]
+            token = self._token_factory()
+            self._items[token] = (resolved, self._clock() + self._ttl)
+            return token
 
     def resolve(self, token: str) -> Path | None:
         """The file behind ``token`` if it is valid, unexpired, and still inside the folder."""
-        entry = self._items.get(token)
-        if entry is None:
-            return None
-        path, expires = entry
-        if self._clock() >= expires:
-            del self._items[token]
-            return None
+        with self._guard:
+            entry = self._items.get(token)
+            if entry is None:
+                return None
+            path, expires = entry
+            if self._clock() >= expires:
+                del self._items[token]
+                return None
         try:
             root = self._root()
             resolved = path.resolve(strict=True)
@@ -154,12 +160,12 @@ class MediaUrls:
         self,
         registry: MediaRegistry,
         *,
-        port: int,
+        port: int | Callable[[], int],
         configured_host: Callable[[], str] = lambda: "",
         detect: Callable[[], str | None] = detect_lan_address,
     ) -> None:
         self._registry = registry
-        self._port = port
+        self._port = port if callable(port) else (lambda: port)
         self._configured_host = configured_host
         self._detect = detect
 
@@ -181,4 +187,117 @@ class MediaUrls:
             )
         token = self._registry.register(path)
         shown = f"[{host}]" if ":" in host else host
-        return f"http://{shown}:{self._port}/media/{token}"
+        return f"http://{shown}:{self._port()}/media/{token}"
+
+
+_RANGE = re.compile(r"bytes=(\d*)-(\d*)$")
+_CHUNK = 64 * 1024
+
+
+class MediaHttpServer:
+    """Plain-HTTP ``/media/<token>`` server for Cast devices.
+
+    Cast devices cannot fetch audio from a self-signed HTTPS address. When the web interface
+    runs with HTTPS, this tiny server (own port, only ``/media/<token>``, GET/HEAD with byte
+    ranges) serves the same registry over plain HTTP.
+    """
+
+    def __init__(
+        self,
+        registry: MediaRegistry,
+        host: str = "0.0.0.0",  # noqa: S104 - Cast devices reach it over the LAN
+        port: int = 0,
+    ) -> None:
+        handler = _make_handler(registry)
+        self._server = ThreadingHTTPServer((host, port), handler)
+        self._server.daemon_threads = True
+        self._thread: threading.Thread | None = None
+
+    @property
+    def port(self) -> int:
+        return int(self._server.server_address[1])
+
+    def start(self) -> None:
+        if self._thread is None:
+            self._thread = threading.Thread(
+                target=self._server.serve_forever, name="octapihub-media", daemon=True
+            )
+            self._thread.start()
+
+    def stop(self) -> None:
+        if self._thread is not None:
+            self._server.shutdown()
+            self._thread.join(timeout=5)
+            self._thread = None
+        self._server.server_close()
+
+
+def _make_handler(registry: MediaRegistry) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "OctaPiHubMedia"
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+        def do_HEAD(self) -> None:
+            self._serve(send_body=False)
+
+        def do_GET(self) -> None:
+            self._serve(send_body=True)
+
+        def _serve(self, *, send_body: bool) -> None:
+            prefix = "/media/"
+            token = (
+                self.path.split("?", 1)[0][len(prefix) :] if self.path.startswith(prefix) else ""
+            )
+            path = registry.resolve(token) if token and "/" not in token else None
+            if path is None:
+                self.send_error(404)
+                return
+            try:
+                size = path.stat().st_size
+            except OSError:
+                self.send_error(404)
+                return
+            start, end, status = 0, size - 1, 200
+            header = self.headers.get("Range")
+            if header:
+                match = _RANGE.match(header.strip())
+                if match is None or (not match.group(1) and not match.group(2)):
+                    self.send_error(416)
+                    return
+                if match.group(1):
+                    start = int(match.group(1))
+                    end = int(match.group(2)) if match.group(2) else size - 1
+                else:
+                    start = max(0, size - int(match.group(2)))
+                end = min(end, size - 1)
+                if start > end or start >= size:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.end_headers()
+                    return
+                status = 206
+            self.send_response(status)
+            self.send_header("Content-Type", content_type_for(path.name))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(end - start + 1))
+            if status == 206:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            if not send_body:
+                return
+            try:
+                with path.open("rb") as handle:
+                    handle.seek(start)
+                    remaining = end - start + 1
+                    while remaining > 0:
+                        chunk = handle.read(min(_CHUNK, remaining))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
+            except (OSError, ConnectionError):
+                return
+
+    return Handler

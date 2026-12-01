@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/theme.js"></script>
 </head>
-<body{% if live %} data-live="1"{% endif %}>
+<body{% if live %} data-live="1"{% endif %} data-timezone="{{ time_zone_name|default('Europe/Zurich') }}">
   <a class="skip" href="#main">Zum Inhalt springen</a>
   <header class="topbar">
     <div class="topbar-in">

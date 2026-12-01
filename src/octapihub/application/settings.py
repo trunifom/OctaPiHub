@@ -105,6 +105,7 @@ class SettingsManager:
         """
         async with self._lock:
             candidate = with_sense_hat_table(self._config, table)
+            await asyncio.to_thread(self._backup_file)
             await asyncio.to_thread(save_config, self._path, candidate)
             self._config = candidate
             await self._live_sense_hat(candidate)
@@ -120,6 +121,7 @@ class SettingsManager:
         """
         async with self._lock:
             candidate = with_hue_table(self._config, table)
+            await asyncio.to_thread(self._backup_file)
             await asyncio.to_thread(save_config, self._path, candidate)
             self._config = candidate
             await self._live_hue(candidate)
@@ -150,6 +152,7 @@ class SettingsManager:
                 # Validate against the running pipeline before touching the file.
                 await self._cubes.update_config(candidate)
             try:
+                await asyncio.to_thread(self._backup_file)
                 await asyncio.to_thread(save_config, self._path, candidate)
             except Exception:
                 if self._cubes is not None:
@@ -187,6 +190,7 @@ class SettingsManager:
         """
         async with self._lock:
             candidate = with_music_table(self._config, table)
+            await asyncio.to_thread(self._backup_file)
             await asyncio.to_thread(save_config, self._path, candidate)
             self._config = candidate
             await self._live_music(candidate)
@@ -208,6 +212,14 @@ class SettingsManager:
     async def _live_hue(self, candidate: AppConfig) -> None:
         if self._hue is not None:
             await self._hue.reconfigure(candidate.hue)
+
+    async def _live_smarthome(self, candidate: AppConfig) -> None:
+        if self._smarthome is not None:
+            self._smarthome.reconfigure(candidate.smarthome)
+
+    async def _live_time(self, candidate: AppConfig) -> None:
+        if self._time is not None:
+            self._time.apply(candidate.timezone)
 
     async def _live_music(self, candidate: AppConfig) -> None:
         if self._music is not None:
@@ -271,6 +283,8 @@ class SettingsManager:
             for key, live in (
                 ("sense_hat", self._live_sense_hat),
                 ("hue", self._live_hue),
+                ("smarthome", self._live_smarthome),
+                ("time", self._live_time),
                 ("music", self._live_music),
             ):
                 try:
@@ -297,12 +311,31 @@ class SettingsManager:
     # ----- import -----
 
     def _backup_file(self) -> Path | None:
-        """Copy the current file to ``<name>.bak-<time>`` and keep the newest few copies."""
+        """Copy the current file to ``<name>.bak-<time>`` and keep the newest few copies.
+
+        Nothing is copied if the file is unusable (a good older copy must not be pushed out by
+        a broken one after a fallback start), if it equals the newest copy already, or if a
+        copy of this second exists.
+        """
         if not self._path.exists():
+            return None
+        try:
+            load_config(self._path)
+        except (ConfigurationError, ValidationError):
             return None
         stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
         target = self._path.with_name(f"{self._path.name}.bak-{stamp}")
         try:
+            existing = sorted(self.list_backups(), key=lambda info: info.name, reverse=True)
+            newest = (
+                self._path.with_name(f"{self._path.name}.bak-{existing[0].name}")
+                if existing
+                else None
+            )
+            if target.exists() or (
+                newest is not None and newest.read_bytes() == self._path.read_bytes()
+            ):
+                return newest if newest is not None else target
             shutil.copy2(self._path, target)
             backups = sorted(self._path.parent.glob(f"{self._path.name}.bak-*"))
             for old in backups[:-KEEP_BACKUPS]:
@@ -311,7 +344,7 @@ class SettingsManager:
             raise ConfigurationError(
                 "Could not back up the configuration file",
                 user_message="Die bisherigen Einstellungen konnten nicht gesichert werden. "
-                "Es wurde nichts importiert.",
+                "Es wurde nichts geändert.",
                 details={"reason": exc.strerror or type(exc).__name__},
             ) from exc
         return target
@@ -390,10 +423,22 @@ class SettingsManager:
         """
         async with self._lock:
             candidate = with_smarthome_table(self._config, table)
+            await asyncio.to_thread(self._backup_file)
+            written: list[str] = []
             if self._secrets is not None:
                 for connection_id, value in (secrets or {}).items():
                     await asyncio.to_thread(self._secrets.set, secret_key(connection_id), value)
-            await asyncio.to_thread(save_config, self._path, candidate)
+                    written.append(connection_id)
+            try:
+                await asyncio.to_thread(save_config, self._path, candidate)
+            except Exception:
+                # Do not leave secrets behind for connections that were never saved.
+                known = {c.id for c in self._config.smarthome.connections}
+                if self._secrets is not None:
+                    for connection_id in written:
+                        if connection_id not in known:
+                            await asyncio.to_thread(self._secrets.delete, secret_key(connection_id))
+                raise
             removed = {c.id for c in self._config.smarthome.connections} - {
                 c.id for c in candidate.smarthome.connections
             }
@@ -415,6 +460,7 @@ class SettingsManager:
         """
         async with self._lock:
             candidate = with_timezone(self._config, name)
+            await asyncio.to_thread(self._backup_file)
             await asyncio.to_thread(save_config, self._path, candidate)
             self._config = candidate
             if self._time is not None:
