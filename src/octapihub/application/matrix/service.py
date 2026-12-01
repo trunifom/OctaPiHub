@@ -115,6 +115,7 @@ class MatrixDisplayService:
         self._overlay: Overlay | None = None
         self._task: asyncio.Task[None] | None = None
         self._stop = asyncio.Event()
+        self._wake = asyncio.Event()
         self._wake_until = 0.0
         self._last_failure_flash: dict[str, float] = {}
         self._port: SenseHatPort | None = None
@@ -178,6 +179,7 @@ class MatrixDisplayService:
         if self._task is not None:
             raise RuntimeError("Matrix display service has already been started")
         self._stop = asyncio.Event()
+        self._wake = asyncio.Event()
         if not self._config.enabled:
             self._status_state = "disabled"
             return
@@ -225,14 +227,19 @@ class MatrixDisplayService:
         self._overlay = None
         return self._controller.show(view_id)
 
+    def _trigger_wake(self) -> None:
+        self._wake.set()
+
     def set_brightness(self, percent: int) -> None:
         """Set the brightness (nearest supported step)."""
         self._controller.set_brightness(percent)
+        self._trigger_wake()
 
     def set_display(self, on: bool) -> None:
         """Switch the display on or off."""
         self._controller.set_display(on)
         self._overlay = None
+        self._trigger_wake()
 
     def inject(
         self, direction: JoystickDirection, action: JoystickAction, state: DisplayState
@@ -240,6 +247,7 @@ class MatrixDisplayService:
         """Feed a virtual joystick event (the on-screen joystick uses this)."""
         event = SenseHatInputEvent(self._monotonic(), direction, action)
         self._apply_event(event, state, self._monotonic())
+        self._trigger_wake()
 
     def notify_face(self, cube_name: str, face: int | None) -> None:
         """Brief feedback that a cube reported a face."""
@@ -249,6 +257,7 @@ class MatrixDisplayService:
         names = [cube.name for cube in state.cubes]
         index = names.index(cube_name) if cube_name in names else 0
         self._offer(Overlay.face_flash(index, max(1, len(names)), face, self._monotonic()))
+        self._trigger_wake()
 
     def notify_action(self, cube_name: str, ok: bool) -> None:
         """Feedback that an action finished (green check) or failed (red cross)."""
@@ -266,6 +275,7 @@ class MatrixDisplayService:
                 "check" if ok else "cross", GREEN if ok else RED, now, 1.2 if ok else 2.5, 2
             )
         )
+        self._trigger_wake()
 
     # ----- internals -----
 
@@ -328,8 +338,31 @@ class MatrixDisplayService:
                 continue
             backoff = 0.0
             self._failures = 0
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self._stop.wait(), timeout=self._tick)
+            self._wake.clear()
+            delay = self._next_sleep_seconds()
+            stop_task = asyncio.create_task(self._stop.wait())
+            wake_task = asyncio.create_task(self._wake.wait())
+            try:
+                await asyncio.wait(
+                    (stop_task, wake_task),
+                    timeout=delay,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+            finally:
+                for pending in (stop_task, wake_task):
+                    if not pending.done():
+                        pending.cancel()
+
+    def _next_sleep_seconds(self) -> float:
+        """Slow down when showing a static view with no active overlay."""
+        if self._tick < 0.05 or self._overlay is not None:
+            return self._tick
+        if not self._controller.display_on:
+            return max(self._tick, 1.0)
+        view = VIEWS.get(self._controller.view_id)
+        if view is not None and not view.animated:
+            return max(self._tick, 1.0)
+        return self._tick
 
     def _record_failure(self, exc: Exception) -> None:
         self._failures += 1

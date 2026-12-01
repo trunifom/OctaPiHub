@@ -118,6 +118,10 @@ class SenseHatService:
             await asyncio.to_thread(recorder.flush)
             if recorder.pending:
                 logger.error("Dropping %d unsaved Sense HAT samples", recorder.pending)
+        if self._store is not None:
+            close = getattr(self._store, "close", None)
+            if callable(close):
+                close()
 
     async def restart(self, config: SenseHatConfig) -> None:
         """Stop, switch to ``config``, and start again; never raises for hardware faults."""

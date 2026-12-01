@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
@@ -275,6 +276,8 @@ class LiveView:
     def __init__(self, backend: WebBackend, templates: Jinja2Templates) -> None:
         self._backend = backend
         self._templates = templates
+        self._cached_at = 0.0
+        self._cached_payload = ""
 
     def context(self) -> dict[str, Any]:
         """Template context shared by pages and live fragments."""
@@ -368,7 +371,11 @@ class LiveView:
         yield "retry: 3000\n\n"
         while not await is_disconnected():
             try:
-                payload = json.dumps(self.fragments(), separators=(",", ":"))
+                now = time.monotonic()
+                if not self._cached_payload or (now - self._cached_at) >= 0.4:
+                    self._cached_payload = json.dumps(self.fragments(), separators=(",", ":"))
+                    self._cached_at = now
+                payload = self._cached_payload
             except Exception:
                 logger.exception("Could not render live fragments")
                 payload = last

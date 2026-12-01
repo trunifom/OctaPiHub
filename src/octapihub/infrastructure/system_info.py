@@ -8,6 +8,8 @@ import platform
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -128,31 +130,41 @@ class SystemInfoReader:
         thermal_file: str | Path = "/sys/class/thermal/thermal_zone0/temp",
         runner: CommandRunner = _run_command,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        cache_seconds: float = 5.0,
     ) -> None:
         self._data_dir = Path(data_dir)
         self._proc = Path(proc)
         self._thermal_file = Path(thermal_file)
         self._runner = runner
         self._clock = clock
+        self._cache_seconds = max(0.0, cache_seconds)
+        self._lock = threading.Lock()
+        self._cached: tuple[float, SystemSnapshot] | None = None
 
     def read(self) -> SystemSnapshot:
-        """Take a snapshot; never raises."""
-        total, available = self._memory()
-        disk_total, disk_free = self._disk()
-        return SystemSnapshot(
-            taken_at=self._clock(),
-            uptime_seconds=self._uptime(),
-            load_average=self._load(),
-            memory_total_kb=total,
-            memory_available_kb=available,
-            cpu_temperature_c=self._temperature(),
-            throttle=self._throttle(),
-            disk_total_bytes=disk_total,
-            disk_free_bytes=disk_free,
-            time_synced=self._time_synced(),
-            python_version=sys.version.split()[0],
-            platform=platform.platform(),
-        )
+        """Take a snapshot (cached briefly so repeated callers do not re-run probes)."""
+        now = time.monotonic()
+        with self._lock:
+            if self._cached is not None and (now - self._cached[0]) < self._cache_seconds:
+                return self._cached[1]
+            total, available = self._memory()
+            disk_total, disk_free = self._disk()
+            snap = SystemSnapshot(
+                taken_at=self._clock(),
+                uptime_seconds=self._uptime(),
+                load_average=self._load(),
+                memory_total_kb=total,
+                memory_available_kb=available,
+                cpu_temperature_c=self._temperature(),
+                throttle=self._throttle(),
+                disk_total_bytes=disk_total,
+                disk_free_bytes=disk_free,
+                time_synced=self._time_synced(),
+                python_version=sys.version.split()[0],
+                platform=platform.platform(),
+            )
+            self._cached = (time.monotonic(), snap)
+            return snap
 
     def _read_text(self, path: Path) -> str | None:
         try:

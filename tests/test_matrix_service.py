@@ -656,3 +656,13 @@ def test_alert_dataclass_defaults() -> None:
     alert = Alert("k", "bulb", RED)
     assert alert.seconds == 3.0
     assert alert.priority == 3
+
+
+def test_static_views_slow_down_polling_when_idle() -> None:
+    rig = Rig(matrix_config(default_view="overview"))
+    rig.service._tick = 0.1
+    assert rig.service._next_sleep_seconds() == 0.1  # overview is animated
+    rig.service.inject(JoystickDirection.RIGHT, JoystickAction.PRESSED, rig.state)
+    rig.service.inject(JoystickDirection.RIGHT, JoystickAction.RELEASED, rig.state)
+    rig.service.set_display(False)
+    assert rig.service._next_sleep_seconds() == 1.0  # static / off slows down

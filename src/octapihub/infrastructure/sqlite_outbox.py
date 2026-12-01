@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import sqlite3
+import threading
 import time
-from collections.abc import Mapping, Sequence
-from contextlib import closing
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from types import MappingProxyType
 from uuid import uuid4
@@ -28,8 +29,10 @@ class SQLiteOutbox:
 
     def __init__(self, path: str | Path) -> None:
         self._path = Path(path)
+        self._lock = threading.RLock()
+        self._conn: sqlite3.Connection | None = None
         try:
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 journal_mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()
                 if journal_mode is None or str(journal_mode[0]).lower() != "wal":
                     raise sqlite3.DatabaseError("Could not enable SQLite WAL mode")
@@ -103,7 +106,7 @@ class SQLiteOutbox:
         ]
         batch_id = uuid4().hex
         try:
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 with connection:
                     connection.execute("BEGIN IMMEDIATE")
                     connection.executemany(
@@ -139,7 +142,7 @@ class SQLiteOutbox:
         """Claim only the oldest non-terminal action for the requested cube."""
         _validate_time(now, "now")
         try:
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 with connection:
                     connection.execute("BEGIN IMMEDIATE")
                     connection.execute(
@@ -190,7 +193,7 @@ class SQLiteOutbox:
         """Mark a claimed action as completed."""
         _validate_time(finished_at, "finished_at")
         try:
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 with connection:
                     cursor = connection.execute(
                         """
@@ -225,7 +228,7 @@ class SQLiteOutbox:
         if not error_code:
             raise ValidationError("Outbox error code must not be empty")
         try:
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 with connection:
                     row = connection.execute(
                         """
@@ -268,7 +271,7 @@ class SQLiteOutbox:
     def get_entry(self, entry_id: int) -> OutboxEntry:
         """Read a persisted action and its current status."""
         try:
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 row = connection.execute(
                     "SELECT * FROM outbox WHERE id = ?",
                     (entry_id,),
@@ -288,7 +291,7 @@ class SQLiteOutbox:
     def get_batch(self, batch_id: str) -> tuple[OutboxEntry, ...]:
         """Return persisted statuses for one event batch in execution order."""
         try:
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 rows = connection.execute(
                     "SELECT * FROM outbox WHERE batch_id = ? ORDER BY sequence",
                     (batch_id,),
@@ -309,7 +312,7 @@ class SQLiteOutbox:
         """Delete only succeeded or expired records older than the given timestamp."""
         _validate_time(finished_before, "finished_before")
         try:
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 with connection:
                     cursor = connection.execute(
                         """
@@ -329,8 +332,23 @@ class SQLiteOutbox:
     def _clock_now() -> float:
         return time.time()
 
+    @contextlib.contextmanager
+    def _use(self) -> Iterator[sqlite3.Connection]:
+        with self._lock:
+            if self._conn is None:
+                self._conn = self._connect()
+            yield self._conn
+
+    def close(self) -> None:
+        """Close the persistent SQLite connection."""
+        with self._lock:
+            if self._conn is not None:
+                with contextlib.suppress(sqlite3.Error):
+                    self._conn.close()
+                self._conn = None
+
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self._path, timeout=5.0)
+        connection = sqlite3.connect(self._path, timeout=5.0, check_same_thread=False)
         try:
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA busy_timeout=5000")

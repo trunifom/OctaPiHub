@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
-from collections.abc import Sequence
-from contextlib import closing
+import threading
+from collections.abc import Iterator, Sequence
 from dataclasses import fields, is_dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,9 +34,11 @@ class SQLiteSenseHatHistory:
 
     def __init__(self, path: str | Path) -> None:
         self._path = Path(path)
+        self._lock = threading.RLock()
+        self._conn: sqlite3.Connection | None = None
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()
                 if mode is None or str(mode[0]).lower() != "wal":
                     raise sqlite3.DatabaseError("Could not enable SQLite WAL mode")
@@ -89,7 +92,7 @@ class SQLiteSenseHatHistory:
         if not rows:
             return
         try:
-            with closing(self._connect()) as connection, connection:
+            with self._use() as connection, connection:
                 connection.executemany(
                     "INSERT INTO samples (sensor_group, metric, measured_at, unit, scalar, "
                     "components_json, corrected) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -102,7 +105,7 @@ class SQLiteSenseHatHistory:
 
     def prune(self, older_than: datetime) -> int:
         try:
-            with closing(self._connect()) as connection, connection:
+            with self._use() as connection, connection:
                 cursor = connection.execute(
                     "DELETE FROM samples WHERE measured_at < ?", (older_than.timestamp(),)
                 )
@@ -125,7 +128,7 @@ class SQLiteSenseHatHistory:
             raise ValidationError("bucket_seconds must be positive")
         column = "corrected" if corrected else "scalar"  # fixed identifiers, never user input
         try:
-            with closing(self._connect()) as connection:
+            with self._use() as connection:
                 if bucket_seconds is None:
                     cursor = connection.execute(
                         f"SELECT measured_at, {column}, 1 FROM samples "  # noqa: S608
@@ -155,7 +158,22 @@ class SQLiteSenseHatHistory:
                 "Could not read Sense HAT history", details={"reason": str(exc)}
             ) from exc
 
+    @contextlib.contextmanager
+    def _use(self) -> Iterator[sqlite3.Connection]:
+        with self._lock:
+            if self._conn is None:
+                self._conn = self._connect()
+            yield self._conn
+
+    def close(self) -> None:
+        """Close the persistent SQLite connection."""
+        with self._lock:
+            if self._conn is not None:
+                with contextlib.suppress(sqlite3.Error):
+                    self._conn.close()
+                self._conn = None
+
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self._path, timeout=5.0)
+        connection = sqlite3.connect(self._path, timeout=5.0, check_same_thread=False)
         connection.execute("PRAGMA synchronous=NORMAL")
         return connection

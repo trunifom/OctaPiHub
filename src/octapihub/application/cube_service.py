@@ -194,6 +194,7 @@ class CubeService:
         runtime = self._runtime
         if runtime is None:
             return
+        dispatcher = self._dispatcher
         self._runtime = None
         self._dispatcher = None
         self._stop.set()
@@ -205,6 +206,10 @@ class CubeService:
             await runtime.stop()
         except RuntimeError:
             logger.exception("BLE runtime reported a failure during shutdown")
+        if dispatcher is not None:
+            close = getattr(dispatcher._outbox, "close", None)
+            if callable(close):
+                close()
 
     async def _route(self, runtime: BleRuntime, dispatcher: OutboxDispatcher) -> None:
         while True:
