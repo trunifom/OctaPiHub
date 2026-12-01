@@ -70,14 +70,16 @@ def test_retry_flags_match_the_error_classes() -> None:
         if isinstance(c, type) and issubclass(c, OctaPiHubError) and "code" in vars(c)
     }
     for code, cls in classes.items():
+        if code == "CH-GENERIC-000":
+            continue
         entry = error_catalog.lookup(code)
         assert entry is not None, code
-        if hasattr(cls, "retryable"):
-            assert entry.retried == bool(cls.retryable) or code in {
-                "CH-HUE-001",
-                "CH-HUE-003",
-                "CH-HUE-005",
-            }, code
+        assert entry.retried == bool(cls.retryable), code
+
+    assert "Unerwartete" in error_catalog.CATALOG[errors.ProtocolError.code].title
+    assert "nicht erreichbar" in error_catalog.CATALOG[errors.BleConnectionError.code].title
+    assert "Anfragen" in error_catalog.CATALOG[errors.HueRateLimitError.code].title
+    assert "Zertifikat" in error_catalog.CATALOG[errors.HueCertificateError.code].title
 
 
 def test_lookup_and_grouping() -> None:

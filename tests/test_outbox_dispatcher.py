@@ -279,3 +279,38 @@ def test_dispatcher_honors_retry_after_hint_from_adapter(tmp_path: Path) -> None
         assert entry.state is OutboxState.PENDING
 
     asyncio.run(scenario())
+
+
+def test_dispatcher_does_not_retry_certificate_error_and_records_project_code(
+    tmp_path: Path,
+) -> None:
+    from octapihub.core.errors import HueCertificateError
+
+    class BadCertPlugin:
+        kind = "test"
+
+        async def execute(self, action: str, parameters: Mapping[str, object]) -> None:
+            raise HueCertificateError("untrusted bridge cert")
+
+    async def scenario() -> None:
+        now = [100.0]
+        registry = PluginRegistry()
+        registry.register(BadCertPlugin())
+        outbox = SQLiteOutbox(tmp_path / "state.db")
+        dispatcher = OutboxDispatcher(
+            RuleEngine(rule_config()),
+            outbox,
+            registry,
+            clock=lambda: now[0],
+            jitter=lambda delay: delay,
+        )
+        batch = dispatcher.enqueue_event(event("Licht", "light", 2))
+        assert batch is not None
+
+        assert await dispatcher.dispatch_next("Licht")
+        entry = outbox.get_batch(batch)[0]
+        assert entry.state is OutboxState.EXPIRED
+        assert entry.last_error == "CH-HUE-003"
+        assert await dispatcher.dispatch_next("Licht") is False
+
+    asyncio.run(scenario())

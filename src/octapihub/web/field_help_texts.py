@@ -59,7 +59,7 @@ TEXTS: dict[str, str] = {
     "hue.host": "Die Adresse Ihrer Hue Bridge im Heimnetz, zum Beispiel 192.168.1.20 (nur die Adresse, ohne http://). Sie steht in der Hue-App unter Einstellungen → Bridges oder in der Geräteliste Ihres Routers.",
     "hue.port": "Der Port der Bridge. Normalerweise 443, nur ändern, wenn Sie wissen, warum.",
     "hue.tls_server_name": "Der Name im Zertifikat der Bridge, meist die Bridge-ID. Nur nötig, wenn das Zertifikat nicht auf die Adresse ausgestellt ist. Die Verbindung wird immer geprüft.",
-    "hue.ca_file": "Pfad zur Zertifikatsdatei (CA) der Bridge, zum Beispiel /etc/octapihub/hue-ca.pem. Nur nötig, wenn die Prüfung des Bridge-Zertifikats sonst fehlschlägt (Fehler CH-HUE-002).",
+    "hue.ca_file": "Pfad zur Zertifikatsdatei (CA) der Bridge, zum Beispiel /etc/octapihub/hue-ca.pem. Nur nötig, wenn die Prüfung des Bridge-Zertifikats sonst fehlschlägt (Fehler CH-HUE-003).",
     "confirm_unpair": "Sicherheitsabfrage: Ohne Häkchen wird die Kopplung nicht getrennt. Beim Trennen wird der gespeicherte Schlüssel gelöscht; danach schalten die Würfel kein Licht mehr, bis Sie neu koppeln.",
     # ----- Smart Home
     "c.*.name": "Ein Name für diese Verbindung, zum Beispiel „Home Assistant“ oder „Mosquitto“ (höchstens 60 Zeichen).",

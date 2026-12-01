@@ -14,6 +14,7 @@ class OctaPiHubError(Exception):
     default_user_message: ClassVar[str] = (
         "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Log."
     )
+    retryable: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -67,6 +68,7 @@ class BleConnectionError(OctaPiHubError):
         "Die Bluetooth-Verbindung zum Würfel ist fehlgeschlagen. "
         "Bitte prüfen Sie Bluetooth und die Entfernung zum Würfel."
     )
+    retryable = True
 
 
 class UnsupportedDeviceError(OctaPiHubError):
@@ -81,6 +83,7 @@ class SenseHatError(OctaPiHubError):
 
     code = "CH-SENSE-001"
     default_user_message = "Das Sense HAT konnte nicht angesprochen werden."
+    retryable = True
 
 
 class SenseHatFeatureUnavailable(SenseHatError):
@@ -88,6 +91,7 @@ class SenseHatFeatureUnavailable(SenseHatError):
 
     code = "CH-SENSE-002"
     default_user_message = "Diese Funktion ist auf dem erkannten Sense HAT nicht verfügbar."
+    retryable = False
 
 
 class HistoryError(OctaPiHubError):
@@ -202,6 +206,8 @@ class OutboxError(OctaPiHubError):
 class RetryableError(OctaPiHubError):
     """A failure that can recommend a minimum delay before retrying."""
 
+    retryable: ClassVar[bool] = True
+
     def __init__(
         self,
         message: str,
@@ -242,6 +248,7 @@ class HueLinkButtonError(HueBridgeError):
         "Die Taste auf der Hue Bridge wurde noch nicht gedrückt. Drücken Sie die Taste "
         "und versuchen Sie es innerhalb von 30 Sekunden erneut."
     )
+    retryable = False
 
 
 class HueNotConfiguredError(HueBridgeError):
@@ -268,3 +275,4 @@ class HueCertificateError(HueBridgeError):
     default_user_message = (
         "Das Zertifikat der Hue Bridge ist nicht vertrauenswürdig oder passt nicht zum Hostnamen."
     )
+    retryable = False

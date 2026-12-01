@@ -16,6 +16,7 @@ import os
 import random
 import re
 import shutil
+import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -220,11 +221,15 @@ class LocalMpvBackend:
         except OSError as exc:
             shutil.rmtree(directory, ignore_errors=True)
             raise MusicTargetError("Could not start mpv") from exc
+        if sys.platform == "win32":
+            process.kill()
+            shutil.rmtree(directory, ignore_errors=True)
+            raise MusicTargetError("mpv IPC requires Unix sockets")
         loop = asyncio.get_running_loop()
         deadline = loop.time() + START_TIMEOUT_SECONDS
         while True:
             try:
-                reader, writer = await asyncio.open_unix_connection(socket_path)  # type: ignore[attr-defined]
+                reader, writer = await asyncio.open_unix_connection(socket_path)
                 break
             except (FileNotFoundError, ConnectionRefusedError):
                 if process.returncode is not None or loop.time() > deadline:

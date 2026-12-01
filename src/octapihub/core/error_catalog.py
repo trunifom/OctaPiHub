@@ -56,18 +56,18 @@ _ENTRIES = (
     _e(
         "CH-BLE-001",
         "Würfel",
+        "Unerwartete Daten vom Würfel",
+        "Der Würfel hat Daten gesendet, die nicht dem erwarteten Format entsprechen.",
+        "Prüfen, ob es wirklich ein Timeular-/ZEI-Würfel ist. Tritt es wiederholt auf, Diagnose-Paket speichern.",
+    ),
+    _e(
+        "CH-BLE-002",
+        "Würfel",
         "Würfel nicht erreichbar",
         "Die Bluetooth-Verbindung zum Würfel ließ sich nicht aufbauen oder ist abgebrochen.",
         "Würfel kippen (aufwecken), Akku und Reichweite prüfen, mit dem Smartphone trennen, Adresse prüfen. "
         "Der Hub versucht es selbst mit wachsenden Pausen erneut.",
         True,
-    ),
-    _e(
-        "CH-BLE-002",
-        "Würfel",
-        "Unerwartete Daten vom Würfel",
-        "Der Würfel hat Daten gesendet, die nicht dem erwarteten Format entsprechen.",
-        "Prüfen, ob es wirklich ein Timeular-/ZEI-Würfel ist. Tritt es wiederholt auf, Diagnose-Paket speichern.",
     ),
     _e(
         "CH-BLE-003",
@@ -175,17 +175,17 @@ _ENTRIES = (
     _e(
         "CH-HUE-002",
         "Hue",
-        "Zertifikat der Bridge nicht vertrauenswürdig",
-        "Die verschlüsselte Verbindung zur Bridge konnte nicht geprüft werden.",
-        "Unter Licht → Erweiterte Einstellungen die Zertifikatsdatei (CA) oder den Namen im Zertifikat eintragen.",
-    ),
-    _e(
-        "CH-HUE-003",
-        "Hue",
         "Zu viele Anfragen",
         "Die Bridge verlangt eine Pause (HTTP 429).",
         "Etwas warten. Der Hub hält die vorgegebene Wartezeit selbst ein.",
         True,
+    ),
+    _e(
+        "CH-HUE-003",
+        "Hue",
+        "Zertifikat der Bridge nicht vertrauenswürdig",
+        "Die verschlüsselte Verbindung zur Bridge konnte nicht geprüft werden.",
+        "Unter Licht → Erweiterte Einstellungen die Zertifikatsdatei (CA) oder den Namen im Zertifikat eintragen.",
     ),
     _e(
         "CH-HUE-004",

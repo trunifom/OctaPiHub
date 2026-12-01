@@ -15,7 +15,7 @@ from octapihub.application.ble_runtime import CubeEvent
 from octapihub.application.plugins import PluginRegistry
 from octapihub.application.rules import RuleEngine
 from octapihub.core.config import RuleActionConfig
-from octapihub.core.errors import RetryableError, ValidationError
+from octapihub.core.errors import OctaPiHubError, RetryableError, ValidationError
 from octapihub.domain.cube import OrientationKind, reconnect_delay_seconds
 
 logger = logging.getLogger(__name__)
@@ -222,11 +222,16 @@ class OutboxDispatcher:
                 delay = max(delay, float(exc.retry_after_seconds))
             # errors the user must fix (invalid source, missing target) are never retried
             permanent = getattr(exc, "retryable", True) is False
+            recorded_code = (
+                exc.error_code
+                if isinstance(exc, OctaPiHubError) and exc.error_code != OctaPiHubError.code
+                else type(exc).__name__
+            )
             state = self._outbox.retry(
                 entry.id,
                 now=now,
                 retry_at=entry.expires_at if permanent else now + delay,
-                error_code=type(exc).__name__,
+                error_code=recorded_code,
             )
             logger.warning(
                 "Outbox action %d for cube %s failed (%s); state=%s",

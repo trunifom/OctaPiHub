@@ -71,7 +71,7 @@ Rückgabewert **0** = in Ordnung, **1** = Warnungen (z. B. Sicherung verwendet, 
 | Beobachtung | Ursache und Lösung |
 |---|---|
 | „Taste nicht gedrückt“ (`CH-HUE-004`) | Runde Taste an der Bridge drücken, dann innerhalb von 30 s koppeln. |
-| Zertifikatsfehler (`CH-HUE-002`) | Unter Licht → Erweiterte Einstellungen die Zertifikatsdatei (CA) oder den Namen im Zertifikat eintragen. |
+| Zertifikatsfehler (`CH-HUE-003`) | Unter Licht → Erweiterte Einstellungen die Zertifikatsdatei (CA) oder den Namen im Zertifikat eintragen. |
 | „Nächste Szene“ tut nichts | Für den Raum gibt es keine Szenen: Szenen in der Hue-App anlegen, dann *Szenen laden*. |
 
 ### Musik
