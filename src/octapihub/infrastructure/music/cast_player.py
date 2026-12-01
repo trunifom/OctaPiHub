@@ -145,6 +145,7 @@ class _PyChromecastSession:
     def __init__(self, cast: Any) -> None:
         self._cast = cast
         self._youtube: Any = None
+        self._dashcast: Any = None
         self._played = False
 
     @property
@@ -182,6 +183,15 @@ class _PyChromecastSession:
     def stop(self) -> None:
         self._cast.media_controller.stop()
         self._played = False
+
+    def open_url(self, url: str) -> None:
+        """Cast a web page (for example /kiosk) onto a Google Nest Hub display."""
+        if self._dashcast is None:
+            from pychromecast.controllers.dashcast import DashCastController
+
+            self._dashcast = DashCastController()
+            self._cast.register_handler(self._dashcast)
+        self._dashcast.load_url(url, force=True)
 
     def set_volume(self, percent: int) -> None:
         self._cast.set_volume(max(0, min(100, percent)) / 100)
@@ -287,6 +297,14 @@ class CastPlayer:
             await self._call(session.set_volume, self._volume)
             await self._start_current()
             self._ensure_monitor()
+
+    async def open_url(self, url: str) -> None:
+        """Open a web dashboard URL (e.g. /kiosk) on a Nest Hub Cast display."""
+        async with self._lock:
+            session = await self._ready()
+            open_fn = getattr(session, "open_url", None)
+            if callable(open_fn):
+                await self._call(open_fn, url)
 
     async def pause(self) -> None:
         async with self._lock:

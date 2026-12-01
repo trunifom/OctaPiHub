@@ -160,7 +160,7 @@ Annahmen: WLAN-Heimnetz, Hue Bridge per Kabel, Internet vorhanden (Streaming), N
 | F-K8 | S | Sensordaten (Verlauf) als CSV herunterladen (Messgröße, Zeitraum, Mittelwerte oder Rohwerte). |
 | F-K9 | M | Protokollierung: Konsole/journald, letzte Meldungen in der Oberfläche, rotierende Logdatei mit Größenbegrenzung, einstellbare Ausführlichkeit, Zugangsdaten unkenntlich, Download ohne Geheimnisse. |
 | F-K10 | M | Fehlerbehandlung: stabile Fehlercodes mit Katalog (Bedeutung, Abhilfe), globale Fehlerseite mit Kennung, abgesicherter Start je Dienst, Fallback auf die neueste gültige Sicherung der Konfiguration, `--check`, Gesundheitsstatus `/healthz`, Protokollierung unbehandelter Ausnahmen. |
-| F-U9 | M | Eingebaute Hilfe in der Oberfläche (Schnellstart, Handbuch, Installation, Smart Home, Fehlersuche, Sicherheit, Glossar, FAQ, Fehlercodes) mit Suche und **Hilfe-Button an jedem Eingabefeld**. |
+| F-U10 | M | Eingebaute Hilfe in der Oberfläche (Schnellstart, Handbuch, Installation, Smart Home, Fehlersuche, Sicherheit, Glossar, FAQ, Fehlercodes) mit Suche und **Hilfe-Button an jedem Eingabefeld**. |
 
 **Stand F-K:** F-K1 bis F-K4, F-K6 bis F-K10 sind implementiert und getestet (Fakes/Temp-Dateien). F-K5 (Backup-Skript) ist nur als Anleitung (`tar`, `deploy/INSTALL.md` Abschnitt 10) und als Import-Sicherungskopie vorhanden, nicht als Skript. Importiert wird nur, was zu dieser Installation passt; die Würfelliste und Schlüssel werden bewusst nie übertragen.
 
@@ -192,8 +192,8 @@ echter Hardware geprüft.
 | NF-10 | M | Zeit | Intern UTC (timezone-aware), Anzeige in `Europe/Zurich`; NTP aktiv. | Test Sommer-/Winterzeit. |
 | NF-11 | M | Datenschutz | Keine Daten verlassen das Heimnetz außer Streaming-/Hue-Cloud-Funktionen, die ausdrücklich aktiviert wurden. | Netzwerkprüfung. |
 | NF-12 | S | SD-Karten-Schonung | Schreibrate niedrig (Verlaufs-Aggregation, WAL, Log-Limit). | Schreibmenge/Tag messen. |
-| NF-13 | M | Wartbarkeit | Schichten: Domäne ↔ Adapter (BLE, Hue, Cast, MQTT, Sense HAT, Audio) ↔ Oberfläche; Typannotationen, `mypy --strict`, `ruff`, Unit-Tests, englische Docstrings. | CI-/Skriptlauf grün. |
-| NF-14 | S | Testbarkeit | Alle Adapter hinter Schnittstellen, Simulation ohne Hardware (Fake-Würfel, Fake-Hue, Fake-Sense-HAT). | Tests laufen auf dem PC. |
+| NF-15 | M | Wartbarkeit | Schichten: Domäne ↔ Adapter (BLE, Hue, Cast, MQTT, Sense HAT, Audio) ↔ Oberfläche; Typannotationen, `mypy --strict`, `ruff`, Unit-Tests, englische Docstrings. | CI-/Skriptlauf grün. |
+| NF-16 | S | Testbarkeit | Alle Adapter hinter Schnittstellen, Simulation ohne Hardware (Fake-Würfel, Fake-Hue, Fake-Sense-HAT). | Tests laufen auf dem PC. |
 | NF-15 | S | Updatefähigkeit | Update per `git pull` + `pip install -e .` + Dienst neu starten; Rollback möglich. | Handbuch Kap. 12. |
 | NF-16 | M | Ehrlichkeit | Dokumentation kennzeichnet nicht hardwareverifizierte Funktionen. | Review. |
 
@@ -343,6 +343,8 @@ Nachweis für einen Hardwaretest. Commits werden nach erfolgreicher Prüfung ers
 | 2026-12-01 | `e397e9b` | Outbox-Superseding (`cancel_pending` bei Würfeldrehung) + `asyncio.Event`-Wakeup, Würfel-Pause („Nicht stören“) unter `/cubes/pause`, `octapihubctl`-CLI + `/api/ctl/*`. |
 | 2026-12-01 | `25b4f7b` | Modularisierung von `core/config.py` in das Paket `core/config/{models,parsing,toml_io,__init__}.py`. |
 | 2026-12-01 | `6576f7f` | Variante A (100 % lokal): Matter-1.2-Bridge (`[matter]`, Verhoeff-Code, `MT:...`-SVG-QR, Node.js/`@matter/main`-Worker, `CH-MAT-001..003`) und `/kiosk`-Live-Dashboard für Google Nest Hub. Nur mit Fakes/TestClient geprüft, **kein** echter Nest Hub. |
+
+| 2026-12-01 | `6782c74` | BLE-Status (`last_value`/`battery_percent`) beim Beenden erhalten, `NEUTRAL`-Aktivität (Seite 0) senden, `beforeunload` bei Nicht-Speicher-Buttons schützen. |
 
 Die Einträge verweisen jeweils auf den Commit mit der Funktion. Änderungen an diesem
 Nachweis erfolgen in einem nachfolgenden Dokumentations-Commit, damit der tatsächliche

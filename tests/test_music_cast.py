@@ -271,3 +271,50 @@ def test_media_route_serves_registered_files_only(tmp_path: Path) -> None:
     assert client.get("/media/..%2Fsecret").status_code == 404
     (tmp_path / "lib" / "a.mp3").unlink()
     assert client.get(f"/media/{token}").status_code == 404
+
+
+def test_cast_player_open_url_forwards_to_session() -> None:
+    opened: list[str] = []
+
+    class FakeSession:
+        alive = True
+
+        def play_url(self, url: str, content_type: str, title: str, live: bool) -> None:
+            pass
+
+        def play_youtube(self, video_id: str, playlist_id: str | None) -> None:
+            pass
+
+        def open_url(self, url: str) -> None:
+            opened.append(url)
+
+        def pause(self) -> None:
+            pass
+
+        def resume(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+        def set_volume(self, percent: int) -> None:
+            pass
+
+        def status(self):  # type: ignore[no-untyped-def]
+            from octapihub.application.music.models import PlayerState
+            from octapihub.infrastructure.music.cast_player import CastStatus
+
+            return CastStatus(PlayerState.IDLE, "", 50, False)
+
+        def close(self) -> None:
+            pass
+
+    class FakeBackend:
+        def connect(self, name: str) -> FakeSession:
+            return FakeSession()
+
+    from octapihub.infrastructure.music.cast_player import CastPlayer
+
+    player = CastPlayer(target(), FakeBackend(), lambda p: p)  # type: ignore[arg-type]
+    asyncio.run(player.open_url("http://192.168.1.10:8080/kiosk"))
+    assert opened == ["http://192.168.1.10:8080/kiosk"]
