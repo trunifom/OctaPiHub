@@ -9,17 +9,18 @@ import ipaddress
 import json
 import math
 import re
+import socket
 import ssl
 import threading
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, cast
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import (
     HTTPRedirectHandler,
     HTTPSHandler,
@@ -28,6 +29,8 @@ from urllib.request import (
     Request,
     build_opener,
 )
+
+import httpx
 
 from octapihub.core.errors import (
     HueBridgeError,
@@ -103,6 +106,16 @@ class HueScene:
     id: str
     name: str
     group_id: str = ""  # the room or zone the scene belongs to
+    color: tuple[int, int, int] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DiscoveredBridge:
+    """A Hue Bridge found on the local network."""
+
+    host: str
+    bridge_id: str
+    name: str = "Philips Hue"
 
 
 class _NamedHTTPSConnection(http.client.HTTPSConnection):
@@ -267,7 +280,14 @@ class HueBridgeClient:
                 raise HueBridgeError("Hue scene response contained an invalid scene name")
             group = item.get("group")
             group_id = group.get("rid") if isinstance(group, dict) else None
-            scenes.append(HueScene(scene_id, name, group_id if isinstance(group_id, str) else ""))
+            scenes.append(
+                HueScene(
+                    scene_id,
+                    name,
+                    group_id if isinstance(group_id, str) else "",
+                    _scene_color(item),
+                )
+            )
         return tuple(scenes)
 
     async def list_groups(self) -> tuple[HueGroup, ...]:
@@ -582,3 +602,140 @@ def _extract_application_key(payload: object) -> str:
     ):
         raise HueBridgeError("Hue Bridge pairing response did not contain a usable key")
     return key
+
+
+def _scene_color(item: Mapping[str, object]) -> tuple[int, int, int] | None:
+    """Extract a representative sRGB color from a CLIP v2 scene's palette."""
+    palette = item.get("palette")
+    if not isinstance(palette, dict):
+        return None
+    colors = palette.get("color")
+    if not isinstance(colors, list) or not colors or not isinstance(colors[0], dict):
+        return None
+    first = colors[0]
+    color_obj = first.get("color")
+    if not isinstance(color_obj, dict):
+        return None
+    xy = color_obj.get("xy")
+    if not isinstance(xy, dict):
+        return None
+    x_raw, y_raw = xy.get("x"), xy.get("y")
+    if isinstance(x_raw, bool) or isinstance(y_raw, bool):
+        return None
+    if not isinstance(x_raw, (int, float)) or not isinstance(y_raw, (int, float)):
+        return None
+    dimming = first.get("dimming")
+    bri = dimming.get("brightness", 100.0) if isinstance(dimming, dict) else 100.0
+    if isinstance(bri, bool) or not isinstance(bri, (int, float)):
+        bri = 100.0
+    return _xy_to_rgb(float(x_raw), float(y_raw), float(bri))
+
+
+def _xy_to_rgb(x: float, y: float, brightness: float) -> tuple[int, int, int] | None:
+    if not (math.isfinite(x) and math.isfinite(y) and y > 0.0):
+        return None
+    cap_y = max(0.05, min(1.0, brightness / 100.0))
+    cap_x = (cap_y / y) * x
+    cap_z = (cap_y / y) * max(0.0, 1.0 - x - y)
+    r = cap_x * 1.656492 - cap_y * 0.354851 - cap_z * 0.255038
+    g = -cap_x * 0.707196 + cap_y * 1.655397 + cap_z * 0.036152
+    b = cap_x * 0.051713 - cap_y * 0.121364 + cap_z * 1.011530
+    channels = [max(0.0, c) for c in (r, g, b)]
+    peak = max(channels)
+    if peak > 1.0:
+        channels = [c / peak for c in channels]
+    srgb = [
+        12.92 * c if c <= 0.0031308 else (1.0 + 0.055) * (c ** (1.0 / 2.4)) - 0.055
+        for c in channels
+    ]
+    return (
+        max(0, min(255, round(srgb[0] * 255))),
+        max(0, min(255, round(srgb[1] * 255))),
+        max(0, min(255, round(srgb[2] * 255))),
+    )
+
+
+def _ssdp_hosts(timeout_seconds: float) -> list[str]:
+    """Send a local SSDP M-SEARCH for Hue bridges and return unique private IPv4 hosts."""
+    message = (
+        "M-SEARCH * HTTP/1.1\r\n"
+        "HOST: 239.255.255.250:1900\r\n"
+        'MAN: "ssdp:discover"\r\n'
+        "MX: 1\r\n"
+        "ST: urn:schemas-upnp-org:device:basic:1\r\n\r\n"
+    ).encode("ascii")
+    hosts: list[str] = []
+    seen: set[str] = set()
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    except OSError:
+        return hosts
+    with sock:
+        sock.settimeout(min(1.5, max(0.2, timeout_seconds)))
+        try:
+            sock.sendto(message, ("239.255.255.250", 1900))
+            deadline = time.monotonic() + min(1.5, max(0.2, timeout_seconds))
+            while time.monotonic() < deadline:
+                try:
+                    data, addr = sock.recvfrom(4096)
+                except TimeoutError:
+                    break
+                text = data.decode("latin-1", errors="ignore")
+                if "IpBridge" not in text and "hue" not in text.lower():
+                    continue
+                host = addr[0]
+                for line in text.splitlines():
+                    if line.lower().startswith("location:"):
+                        loc = line.split(":", 1)[1].strip()
+                        parsed = urlsplit(loc).hostname
+                        if parsed:
+                            host = parsed
+                        break
+                try:
+                    ip = ipaddress.ip_address(host)
+                except ValueError:
+                    continue
+                if ip.is_private and host not in seen:
+                    seen.add(host)
+                    hosts.append(host)
+        except OSError:
+            return hosts
+    return hosts
+
+
+async def discover_hue_bridges(
+    timeout_seconds: float = 2.0,
+    *,
+    candidates: tuple[str, ...] | None = None,
+) -> tuple[DiscoveredBridge, ...]:
+    """Find Hue bridges on the local network (100 % local SSDP + /api/0/config)."""
+    hosts = (
+        list(candidates)
+        if candidates is not None
+        else await asyncio.to_thread(_ssdp_hosts, timeout_seconds)
+    )
+    found: list[DiscoveredBridge] = []
+    async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
+        for host in hosts:
+            try:
+                _validate_host(host)
+                resp = await client.get(f"http://{_url_host(host)}/api/0/config")
+                if resp.status_code != 200:
+                    continue
+                data = resp.json()
+            except Exception:  # noqa: BLE001, S112
+                continue
+            if not isinstance(data, dict):
+                continue
+            bridge_id = data.get("bridgeid")
+            if not isinstance(bridge_id, str) or not bridge_id.strip():
+                continue
+            name = data.get("name")
+            found.append(
+                DiscoveredBridge(
+                    host=host,
+                    bridge_id=bridge_id.strip().lower(),
+                    name=name.strip() if isinstance(name, str) and name.strip() else "Philips Hue",
+                )
+            )
+    return tuple(found)

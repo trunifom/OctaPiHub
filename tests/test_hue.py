@@ -462,3 +462,35 @@ def test_hue_client_scene_carries_its_room(local_hue_server: tuple[int, _ServerS
     ).encode()
     scenes = asyncio.run(_client(port, request_interval=0).list_scenes())
     assert scenes == (HueScene("s1", "Abend", "room-1"),)
+
+
+def test_scene_color_palette_and_local_bridge_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from octapihub.infrastructure import hue as hue_mod
+
+    color = hue_mod._scene_color(
+        {
+            "palette": {
+                "color": [
+                    {"color": {"xy": {"x": 0.68, "y": 0.31}}, "dimming": {"brightness": 100.0}}
+                ]
+            }
+        }
+    )
+    assert color is not None
+    assert color[0] > 200 and color[0] > color[2]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/0/config"
+        return httpx.Response(200, json={"bridgeid": "001788FFFE123456", "name": "Hue Home"})
+
+    transport = httpx.MockTransport(handler)
+    orig_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        hue_mod.httpx,
+        "AsyncClient",
+        lambda **kwargs: orig_client(transport=transport),
+    )
+    found = asyncio.run(hue_mod.discover_hue_bridges(candidates=("192.168.1.50",)))
+    assert found == (hue_mod.DiscoveredBridge("192.168.1.50", "001788fffe123456", "Hue Home"),)

@@ -95,6 +95,7 @@ class HueScene:
     id: str
     name: str
     group_id: str = ""
+    color: tuple[int, int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -296,7 +297,13 @@ class HueService:
             self._record(exc)
             _raise_project_error(exc)
         self._scenes = tuple(
-            HueScene(scene.id, scene.name, getattr(scene, "group_id", "") or "") for scene in found
+            HueScene(
+                scene.id,
+                scene.name,
+                getattr(scene, "group_id", "") or "",
+                getattr(scene, "color", None),
+            )
+            for scene in found
         )
         self._scenes_checked_at = self._clock()
         self._clear_error()
@@ -472,7 +479,8 @@ class HueService:
         if not self._scenes:
             found = await gateway.list_scenes()
             self._scenes = tuple(
-                HueScene(s.id, s.name, getattr(s, "group_id", "") or "") for s in found
+                HueScene(s.id, s.name, getattr(s, "group_id", "") or "", getattr(s, "color", None))
+                for s in found
             )
         scenes = sorted(
             (s for s in self._scenes if s.group_id and s.group_id == group.room_id),

@@ -41,6 +41,9 @@
       <p class="muted">Die Adresse finden Sie in der Hue-App unter Einstellungen → Bridges oder in Ihrem Router.</p>
     </div>
     {{ m.toggle('hue.enabled', form, 'Hue verwenden', 'Wenn aus, schalten die Würfel kein Licht.') }}
+    <div class="field">
+      <button type="submit" name="action" value="discover" class="btn"{% if not writable %} disabled{% endif %}>Bridge im Netz suchen</button>
+    </div>
     <div class="field field-wide">
       <label for="f-hue.host">Adresse der Bridge</label>
       <input type="text" name="hue.host" id="f-hue.host" inputmode="url" autocomplete="off" placeholder="192.168.1.20" value="{{ form.get('hue.host', '') }}"{% if errors.get('hue.host') %} aria-invalid="true" aria-describedby="err-hue.host"{% endif %}>

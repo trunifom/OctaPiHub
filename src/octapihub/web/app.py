@@ -57,6 +57,7 @@ from octapihub.core.resilience import install_loop_handler
 from octapihub.core.timezone import LiveTimeZone, TimeSettings
 from octapihub.core.timezone import known_names as timezone_names
 from octapihub.core.watchdog import Watchdog
+from octapihub.infrastructure.hue import DiscoveredBridge, discover_hue_bridges
 from octapihub.infrastructure.music.media import MediaRegistry, content_type_for
 from octapihub.infrastructure.system_info import SystemInfoReader
 from octapihub.web import forms
@@ -137,6 +138,7 @@ class WebBackend:
     watchdog: Watchdog | None = None
     discover_cast: Callable[[], Awaitable[list[str]]] | None = None
     list_audio_devices: Callable[[], Awaitable[list[tuple[str, str]]]] | None = None
+    discover_hue: Callable[[], Awaitable[tuple[DiscoveredBridge, ...]]] = discover_hue_bridges
     logs: LogRing | None = None
     log_dir: str | None = None
     guard: FailureLimiter = field(default_factory=FailureLimiter)
@@ -1287,6 +1289,26 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
                 "CH-WEB-005",
             )
         try:
+            if action == "discover":
+                bridges = await backend.discover_hue()
+                if not bridges:
+                    return respond(
+                        200,
+                        "warn",
+                        "Keine Hue Bridge im lokalen Netz gefunden",
+                        "Prüfen Sie, ob Bridge und Raspberry Pi im selben Netz sind, "
+                        "oder tragen Sie die IP-Adresse von Hand ein.",
+                    )
+                first = bridges[0]
+                submitted["hue.host"] = first.host
+                submitted["hue.tls_server_name"] = first.bridge_id
+                listed = ", ".join(f"{b.name} ({b.host}, ID {b.bridge_id})" for b in bridges)
+                return respond(
+                    200,
+                    "ok",
+                    f"{len(bridges)} Bridge(s) gefunden – Felder ausgefüllt",
+                    f"Gefunden: {listed}. Bitte noch auf „Einstellungen speichern“ klicken.",
+                )
             if action in {"save", "pair"}:
                 result = forms.parse_hue_form(submitted, backend.settings.config)
                 if result.table is None:
