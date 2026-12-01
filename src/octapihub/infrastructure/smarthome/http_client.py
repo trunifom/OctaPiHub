@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import http.client
 import ipaddress
+import socket
 import ssl
 from collections.abc import Mapping
 from typing import Final
@@ -28,9 +29,16 @@ TIMEOUT_SECONDS: Final = 8.0
 MAX_ANSWER_BYTES: Final = 4096
 METHODS: Final = ("GET", "POST", "PUT", "PATCH", "DELETE")
 _BLOCKED_NETWORKS: Final = (
+    ipaddress.ip_network("0.0.0.0/8"),
     ipaddress.ip_network("169.254.0.0/16"),  # link-local, includes cloud metadata services
     ipaddress.ip_network("fe80::/10"),
 )
+
+
+def _is_blocked_ip(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return any(address in network for network in _BLOCKED_NETWORKS)
 
 
 def check_url(url: str) -> str:
@@ -58,12 +66,36 @@ def check_url(url: str) -> str:
         address = ipaddress.ip_address(host)
     except ValueError:
         return url
-    if any(address in network for network in _BLOCKED_NETWORKS):
+    if _is_blocked_ip(address):
         raise SmartHomeNotConfiguredError(
             "Link-local address",
             user_message="Adressen wie 169.254.x.x sind aus Sicherheitsgründen nicht erlaubt.",
         )
     return url
+
+
+def _check_resolved_host(host: str, port: int) -> None:
+    """Ensure DNS resolution does not map a hostname onto a blocked link-local/metadata IP."""
+    try:
+        ipaddress.ip_address(host)
+        return
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise SmartHomeConnectionError("Could not resolve host") from exc
+    for info in infos:
+        raw_ip = info[4][0]
+        try:
+            resolved = ipaddress.ip_address(str(raw_ip).split("%", 1)[0])
+        except ValueError:
+            continue
+        if _is_blocked_ip(resolved):
+            raise SmartHomeNotConfiguredError(
+                "Hostname resolves to a blocked address",
+                user_message="Adressen wie 169.254.x.x sind aus Sicherheitsgründen nicht erlaubt.",
+            )
 
 
 def _perform(
@@ -74,6 +106,7 @@ def _perform(
     host = parts.hostname or ""
     secure = parts.scheme == "https"
     port = parts.port or (443 if secure else 80)
+    _check_resolved_host(host, port)
     connection: http.client.HTTPConnection
     if secure:
         connection = http.client.HTTPSConnection(

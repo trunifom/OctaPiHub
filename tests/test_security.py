@@ -188,6 +188,43 @@ def test_metrics_need_the_token_and_show_numbers() -> None:
         assert client.get("/metrics", headers={"X-Octapihub-Token": TOKEN}).status_code == 200
 
 
+def test_metrics_locks_out_repeated_wrong_tokens_and_audits_rejections(tmp_path: Path) -> None:
+    backend = build_demo_backend()
+    backend.audit = AuditLog(tmp_path / "audit.jsonl")
+    with TestClient(create_app(backend)) as client:
+        for _ in range(5):
+            resp = client.get("/metrics", headers={"Authorization": "Bearer falsch"})
+            assert resp.status_code == 403
+        locked = client.get("/metrics", headers={"Authorization": f"Bearer {TOKEN}"})
+        assert locked.status_code == 429
+    assert backend.guard.lockouts == 1
+    entries = backend.audit.recent(10)
+    assert entries and all(
+        e.action == "Metriken abgerufen" and e.result == "abgelehnt" for e in entries
+    )
+
+
+def test_audit_labels_distinguish_time_settings_and_diagnostics() -> None:
+    from octapihub.web.security import label_for
+
+    assert label_for("/settings/time") == "Zeitzone geändert"
+    assert label_for("/settings/sense-hat") == "Einstellungen gespeichert"
+    assert label_for("/system/diagnostics") == "Diagnose-Paket heruntergeladen"
+
+
+def test_limiter_keeps_active_lockouts_when_evicting_unlocked_keys() -> None:
+    clock = Clock()
+    limiter = FailureLimiter(2, 300, 60, 900, clock=clock, max_keys=3)
+    limiter.record_failure("attacker")
+    limiter.record_failure("attacker")
+    assert limiter.retry_after("attacker") == 60
+    clock.now += 1
+    limiter.record_failure("visitor-1")
+    limiter.record_failure("visitor-2")
+    limiter.record_failure("visitor-3")
+    assert limiter.retry_after("attacker") == 59
+
+
 def test_metrics_are_closed_without_a_configured_token() -> None:
     backend = build_demo_backend()
     backend.token = None

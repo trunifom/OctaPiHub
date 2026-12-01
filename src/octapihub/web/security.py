@@ -28,10 +28,11 @@ ACTIONS: dict[str, str] = {
     "/light": "Licht-Einstellungen oder Licht-Aktion",
     "/music": "Musik-Einstellungen oder Wiedergabe",
     "/smarthome": "Smart-Home-Einstellungen oder Aktion",
+    "/settings/time": "Zeitzone geändert",
     "/settings": "Einstellungen gespeichert",
     "/backup": "Sicherung, Export oder Import",
     "/display": "LED-Anzeige bedient",
-    "/time": "Zeitzone geändert",
+    "/system/diagnostics": "Diagnose-Paket heruntergeladen",
 }
 _NOT_A_CHANGE = ("/help",)
 
@@ -114,12 +115,18 @@ def register_security(
     @app.get("/metrics")
     def metrics(request: Request) -> Response:
         """Prometheus text format; needs the access token (``Authorization: Bearer ...``)."""
+        if not backend.token:
+            return PlainTextResponse("Zugriffs-Token erforderlich\n", status_code=403)
         header = request.headers.get("authorization", "")
         supplied = header.removeprefix("Bearer ").strip() or request.headers.get(
             "x-octapihub-token", ""
         )
-        if not backend.token or not matches(backend.token, supplied):
-            return PlainTextResponse("Zugriffs-Token erforderlich\n", status_code=403)
+        problem = token_problem_for_client(lambda: matches(backend.token, supplied))
+        if problem is not None:
+            status, title, _detail, _code = problem
+            if backend.audit is not None:
+                backend.audit.record(_client.get(), "Metriken abgerufen", "abgelehnt")
+            return PlainTextResponse(f"{title}\n", status_code=status)
         return PlainTextResponse(
             render_metrics(backend, stats), media_type="text/plain; version=0.0.4"
         )

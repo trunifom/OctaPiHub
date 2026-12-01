@@ -6,6 +6,7 @@ import contextlib
 import os
 import re
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 from octapihub.core.errors import SecretsError
@@ -40,12 +41,22 @@ class SecretsFile:
     never contain secret values, and updates keep unrelated lines and comments intact.
     """
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        on_secret: Callable[[str], None] | None = None,
+    ) -> None:
         self._path = Path(path)
+        self._on_secret = on_secret
 
     def read(self) -> dict[str, str]:
         """Return all secrets; a missing file means none are set."""
-        return dict(self._parse(self._read_lines()))
+        parsed = dict(self._parse(self._read_lines()))
+        if self._on_secret is not None:
+            for value in parsed.values():
+                self._on_secret(value)
+        return parsed
 
     def get(self, key: str) -> str | None:
         """Return one secret or ``None`` when it is not set."""
@@ -70,6 +81,8 @@ class SecretsFile:
         if not replaced:
             result.append(updated)
         self._write(result)
+        if self._on_secret is not None:
+            self._on_secret(value)
 
     def delete(self, key: str) -> bool:
         """Remove one secret; returns whether it existed."""

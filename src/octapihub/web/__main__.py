@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import logging
 import os
 import ssl
@@ -273,6 +274,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Start the interface; returns a process exit code."""
     args = build_parser().parse_args(argv)
     redactor = Redactor()
+    redactor.add_secret(os.environ.get(TOKEN_VARIABLE) or None)
     log_dir = None if args.log_dir == "-" else (args.log_dir or str(Path(args.data_dir) / "logs"))
     logs = install_logging(redactor, args.log_level, None if args.demo else log_dir)
 
@@ -287,6 +289,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         backend = build_demo_backend()
         backend.system = demo_system_reader()
+        backend.redactor = redactor
+        redactor.add_secret(backend.token)
     else:
         try:
             loaded = load_with_fallback(args.config)
@@ -295,10 +299,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         config = loaded.config
         fallback_warning = describe_fallback(loaded)
+        secrets_file = SecretsFile(args.secrets, on_secret=redactor.add_secret)
+        with contextlib.suppress(OctaPiHubError):
+            secrets_file.read()
         service = build_sense_hat_service(config)
-        hue = build_hue_service(config, args.secrets)
+        hue = build_hue_service(config, args.secrets, secrets_store=secrets_file)
         music, media = build_music_service(config, args.port)
-        smarthome = build_smarthome_service(config, args.secrets)
+        smarthome = build_smarthome_service(config, args.secrets, secrets_store=secrets_file)
         time_settings = TimeSettings(config.timezone)
         cubes = build_cube_service(
             config, args.data_dir, plugins=(hue, music, smarthome), clock=time_settings.now
@@ -317,7 +324,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 matrix,
                 music,
                 smarthome,
-                SecretsFile(args.secrets),
+                secrets_file,
                 time_settings,
             ),
             service,
@@ -325,6 +332,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             cubes,
             hue,
             system,
+            redactor=redactor,
             matrix=matrix,
             music=music,
             smarthome=smarthome,

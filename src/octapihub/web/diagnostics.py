@@ -12,10 +12,11 @@ import zipfile
 from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from octapihub import __version__
 from octapihub.application.hue_service import HueState
-from octapihub.core.config import config_to_toml
+from octapihub.core.config import SmartConnectionKind, config_to_toml
 from octapihub.core.errors import OctaPiHubError
 from octapihub.core.logging_support import Redactor
 
@@ -98,6 +99,31 @@ def _config_text(backend: WebBackend) -> str:
     config = backend.settings.config
     if config.hue.host:
         config = replace(config, hue=replace(config.hue, host=_HIDDEN_HOST, ca_file=""))
+    if config.smarthome.connections or config.smarthome.actions:
+        redacted_connections = tuple(
+            replace(
+                conn,
+                address=(
+                    f"http://{_HIDDEN_HOST}:8123"
+                    if conn.kind is SmartConnectionKind.HOMEASSISTANT
+                    else f"{_HIDDEN_HOST}:1883"
+                ),
+                username="",
+            )
+            for conn in config.smarthome.connections
+        )
+        redacted_actions = tuple(
+            replace(act, url=f"http://{_HIDDEN_HOST}/redacted" if act.url else "")
+            for act in config.smarthome.actions
+        )
+        config = replace(
+            config,
+            smarthome=replace(
+                config.smarthome,
+                connections=redacted_connections,
+                actions=redacted_actions,
+            ),
+        )
     return config_to_toml(config)
 
 
@@ -107,11 +133,21 @@ def _json(data: object) -> str:
 
 def collect_diagnostics(backend: WebBackend, redactor: Redactor, now: datetime) -> dict[str, str]:
     """Gather the text files of the bundle; every file passes through ``redactor`` once more."""
-    # The bridge address may also appear inside log messages; remove it from the bundle.
-    hue = backend.settings.config.hue
+    # Private endpoints and webhook URLs may also appear inside log messages; remove them too.
+    cfg = backend.settings.config
+    hue = cfg.hue
     bundle_redactor = Redactor()
     bundle_redactor.add_secret(hue.host)
     bundle_redactor.add_secret(hue.ca_file)
+    for conn in cfg.smarthome.connections:
+        bundle_redactor.add_secret(conn.address)
+        bundle_redactor.add_secret(conn.username)
+        parsed = urlsplit(conn.address if "://" in conn.address else f"tcp://{conn.address}")
+        bundle_redactor.add_secret(parsed.hostname)
+    for act in cfg.smarthome.actions:
+        if act.url:
+            bundle_redactor.add_secret(act.url)
+            bundle_redactor.add_secret(urlsplit(act.url).hostname)
     files: dict[str, str] = {
         "README.txt": _README.format(
             created=now.isoformat(timespec="seconds"), version=__version__

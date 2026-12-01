@@ -55,7 +55,12 @@ def build_sense_hat_service(config: AppConfig) -> SenseHatService:
     )
 
 
-def build_hue_service(config: AppConfig, secrets_path: str | Path = "secrets.env") -> HueService:
+def build_hue_service(
+    config: AppConfig,
+    secrets_path: str | Path = "secrets.env",
+    *,
+    secrets_store: SecretsFile | None = None,
+) -> HueService:
     """Create the Hue service with the real bridge client and ``secrets.env`` storage."""
 
     def make_gateway(settings: HueConfig, key: str) -> HueBridgeClient:
@@ -77,7 +82,7 @@ def build_hue_service(config: AppConfig, secrets_path: str | Path = "secrets.env
             tls_server_name=settings.tls_server_name or None,
         )
 
-    return HueService(config.hue, SecretsFile(secrets_path), make_gateway, pair)
+    return HueService(config.hue, secrets_store or SecretsFile(secrets_path), make_gateway, pair)
 
 
 def build_music_service(config: AppConfig, port: int = 8080) -> tuple[MusicService, MediaRegistry]:
@@ -100,10 +105,13 @@ def build_music_service(config: AppConfig, port: int = 8080) -> tuple[MusicServi
 
 
 def build_smarthome_service(
-    config: AppConfig, secrets_path: str | Path = "secrets.env"
+    config: AppConfig,
+    secrets_path: str | Path = "secrets.env",
+    *,
+    secrets_store: SecretsFile | None = None,
 ) -> SmartHomeService:
     """Create the smart-home service (web requests, MQTT, Home Assistant)."""
-    return SmartHomeService(config.smarthome, SecretsFile(secrets_path))
+    return SmartHomeService(config.smarthome, secrets_store or SecretsFile(secrets_path))
 
 
 def build_cube_service(

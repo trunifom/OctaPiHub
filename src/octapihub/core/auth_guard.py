@@ -81,9 +81,22 @@ class FailureLimiter:
         if len(self._entries) < self._max_keys:
             return
         now = self._clock()
-        for key in [k for k, e in self._entries.items() if e.locked_until <= now]:
+        stale = [
+            k
+            for k, e in self._entries.items()
+            if e.locked_until <= now and now - e.last_seen >= self._window
+        ]
+        for key in stale:
             del self._entries[key]
             if len(self._entries) < self._max_keys:
                 return
-        oldest = min(self._entries, key=lambda k: self._entries[k].last_seen)
-        del self._entries[oldest]
+        unlocked = sorted(
+            (k for k, e in self._entries.items() if e.locked_until <= now),
+            key=lambda k: self._entries[k].last_seen,
+        )
+        for key in unlocked:
+            del self._entries[key]
+            if len(self._entries) < self._max_keys:
+                return
+        soonest = min(self._entries, key=lambda k: self._entries[k].locked_until)
+        del self._entries[soonest]

@@ -798,12 +798,8 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
         )
 
     @app.get("/events/display")
-    async def display_events(request: Request) -> StreamingResponse:
-        return StreamingResponse(
-            display_stream(backend, request.is_disconnected),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-        )
+    async def display_events(request: Request) -> Response:
+        return _sse_response(display_stream(backend, request.is_disconnected))
 
     @app.get("/system", response_class=HTMLResponse)
     def system_page(request: Request, level: str = "INFO") -> Response:
@@ -1437,13 +1433,30 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
             }
         )
 
-    @app.get("/events")
-    async def events(request: Request) -> StreamingResponse:
+    active_sse = [0]
+    max_sse_clients = 16
+
+    def _sse_response(stream: AsyncIterator[str]) -> Response:
+        if active_sse[0] >= max_sse_clients:
+            return PlainTextResponse("Zu viele gleichzeitige Live-Verbindungen\n", status_code=429)
+        active_sse[0] += 1
+
+        async def tracked() -> AsyncIterator[str]:
+            try:
+                async for chunk in stream:
+                    yield chunk
+            finally:
+                active_sse[0] -= 1
+
         return StreamingResponse(
-            live.stream(request.is_disconnected),
+            tracked(),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
+
+    @app.get("/events")
+    async def events(request: Request) -> Response:
+        return _sse_response(live.stream(request.is_disconnected))
 
     @app.api_route("/media/{token}", methods=["GET", "HEAD"])
     def media_file(token: str) -> Response:

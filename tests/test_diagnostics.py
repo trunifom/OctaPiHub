@@ -299,3 +299,58 @@ def test_build_zip_is_deterministic_in_content_and_reports_failures(
     with pytest.raises(OctaPiHubError) as error:
         build_zip({"a": "b"}, NOW)
     assert error.value.error_code == "CH-WEB-007"
+
+
+def test_smarthome_webhook_tokens_and_usernames_are_redacted(tmp_path: Path) -> None:
+    rig = _Rig(tmp_path)
+    sh_cfg = parse_config(
+        {
+            "schema_version": 7,
+            "bluetooth": {"adapter": "hci0"},
+            "cubes": [{"name": "Licht", "address": MAC_LIGHT, "role": "light"}],
+            "smarthome": {
+                "connections": [
+                    {
+                        "id": "mqtt1",
+                        "name": "Broker",
+                        "kind": "mqtt",
+                        "address": "192.168.77.50:1883",
+                        "username": "mqtt-secret-user",
+                    },
+                    {
+                        "id": "ha1",
+                        "name": "HA",
+                        "kind": "homeassistant",
+                        "address": "http://192.168.77.60:8123",
+                    },
+                ],
+                "actions": [
+                    {
+                        "id": "hook1",
+                        "name": "Hook",
+                        "kind": "http",
+                        "url": "https://hooks.internal.local/api/webhook/super-secret-hook-99",
+                    }
+                ],
+            },
+        }
+    )
+    rig.backend.settings._config = sh_cfg
+    rig.logger.warning(
+        "Failed webhook https://hooks.internal.local/api/webhook/super-secret-hook-99 "
+        "for mqtt-secret-user"
+    )
+    files = collect_diagnostics(rig.backend, rig.redactor, NOW)
+    everything = "\n".join(files.values())
+    for secret in (
+        "super-secret-hook-99",
+        "hooks.internal.local",
+        "mqtt-secret-user",
+        "192.168.77.50",
+        "192.168.77.60",
+    ):
+        assert secret not in everything, secret
+    parsed = tomllib.loads(files["config.toml"])
+    assert parsed["smarthome"]["actions"][0]["url"] == "http://hidden.invalid/redacted"
+    assert parsed["smarthome"]["connections"][0]["address"] == "hidden.invalid:1883"
+    assert parsed["smarthome"]["connections"][0].get("username", "") == ""

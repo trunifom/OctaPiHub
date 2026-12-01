@@ -730,3 +730,15 @@ def test_error_classes_have_the_retry_semantics_the_outbox_relies_on() -> None:
         )
     }
     assert codes == {"CH-HOME-001", "CH-HOME-002", "CH-HOME-003", "CH-HOME-004"}
+
+
+def test_dns_rebinding_to_metadata_ip_is_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *_a, **_k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 80))],
+    )
+    with pytest.raises(SmartHomeNotConfiguredError):
+        run(http_client.send_request("GET", "http://rebind.example.invalid/latest/meta-data/"))
