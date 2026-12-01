@@ -28,6 +28,7 @@ TEXTS: dict[str, str] = {
     "template": "Welche Vorlage auf den Würfel angewendet wird. Der Licht-Würfel steuert Hue (Ein/Aus, heller, dunkler, Farbe), der Musik-Würfel die Wiedergabe (Pause, Titel, Lautstärke). Die Vorlagen brauchen keine eigenen Szenen oder Playlists.",
     "template-cube": "Welcher Würfel die Vorlage bekommt. Seine bisherigen Zuordnungen, Namen und Farben werden ersetzt; vorher wird eine Sicherung angelegt.",
     "confirm_template": "Sicherheitsabfrage: Ohne Häkchen wird nichts ersetzt. Die bisherige Konfiguration wird vor dem Ersetzen gesichert.",
+    "token-pause": "Dasselbe Zugriffs-Token wie überall: Es steht in /etc/octapihub/octapihub.env hinter OCTAPIHUB_WEB_TOKEN=. Ohne Token ändert sich nichts.",
     "token-template": "Dasselbe Zugriffs-Token wie überall: Es steht in /etc/octapihub/octapihub.env hinter OCTAPIHUB_WEB_TOKEN=. Ohne Token ändert sich nichts.",
     "confirm_restore": "Sicherheitsabfrage: Ohne Häkchen wird nichts zurückgesetzt. Die jetzigen Einstellungen werden vor dem Zurückgehen als weitere Sicherungskopie abgelegt.",
     "token-restore": "Dasselbe Zugriffs-Token wie überall: Es steht in /etc/octapihub/octapihub.env hinter OCTAPIHUB_WEB_TOKEN=. Ohne Token ändert sich nichts.",

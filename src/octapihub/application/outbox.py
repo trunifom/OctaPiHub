@@ -63,6 +63,7 @@ class OutboxStore(Protocol):
         *,
         created_at: float,
         expires_at: float,
+        available_at: float | None = None,
     ) -> str:
         """Atomically append an ordered action batch and return its identifier."""
 
@@ -87,6 +88,9 @@ class OutboxStore(Protocol):
 
     def get_batch(self, batch_id: str) -> tuple[OutboxEntry, ...]:
         """Return action statuses for one ordered event batch."""
+
+    def cancel_pending(self, cube: str, *, now: float) -> int:
+        """Expire pending entries for ``cube`` (for example after a cube turn)."""
 
     def prune_terminal(self, *, finished_before: float) -> int:
         """Delete only old terminal entries and return the number removed."""
@@ -140,6 +144,7 @@ class OutboxDispatcher:
         self._clock = clock
         self._jitter = jitter
         self._observer = observer
+        self._wake_events: dict[str, asyncio.Event] = {}
         for kind in rules.required_plugin_kinds:
             plugins.require(kind)
 
@@ -171,6 +176,7 @@ class OutboxDispatcher:
         """Persist actions for a configured face change or holder event; ignore the rest."""
         if event.orientation.kind not in (OrientationKind.FACE_CHANGE, OrientationKind.NEUTRAL):
             return None
+        self._outbox.cancel_pending(event.cube_name, now=self._clock())
         return self.enqueue_face_change(event.cube_name, event.orientation.value)
 
     def enqueue_face_change(
@@ -181,7 +187,7 @@ class OutboxDispatcher:
         if not actions:
             return None
         created_at = self._clock()
-        return self._outbox.enqueue(
+        batch_id = self._outbox.enqueue(
             cube_name,
             actions,
             created_at=created_at,
@@ -192,6 +198,10 @@ class OutboxDispatcher:
                 + [self._ttl_by_kind[a.kind] for a in actions if a.kind in self._ttl_by_kind]
             ),
         )
+        wake = self._wake_events.get(cube_name)
+        if wake is not None:
+            wake.set()
+        return batch_id
 
     async def dispatch_next(self, cube: str) -> bool:
         """Execute at most one action for a cube, returning whether work was claimed."""
@@ -281,7 +291,17 @@ class OutboxDispatcher:
             if await self.dispatch_next(cube):
                 await asyncio.sleep(0)
                 continue
+            wake = self._wake_events.setdefault(cube, asyncio.Event())
+            wake.clear()
+            stop_task = asyncio.create_task(stop.wait())
+            wake_task = asyncio.create_task(wake.wait())
             try:
-                await asyncio.wait_for(stop.wait(), timeout=poll_interval_seconds)
-            except TimeoutError:
-                continue
+                await asyncio.wait(
+                    (stop_task, wake_task),
+                    timeout=poll_interval_seconds,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+            finally:
+                for pending in (stop_task, wake_task):
+                    if not pending.done():
+                        pending.cancel()

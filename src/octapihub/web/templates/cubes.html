@@ -21,6 +21,21 @@
 
 <div id="live-cubes">{% include "_cubes.html" %}</div>
 
+<form method="post" action="/cubes/pause" id="pause-form" novalidate>
+  <section class="panel" aria-labelledby="pause-title">
+    <div class="panel-head">
+      <h2 id="pause-title">Würfel-Aktionen {{ "pausiert" if cubes_paused else "aktiv" }}</h2>
+      <p class="muted">{{ "Kippen eines Würfels löst aktuell nichts aus (Bitte-nicht-stören)." if cubes_paused else "Sie können physische Würfel-Aktionen vorübergehend pausieren, ohne etwas zu löschen." }}</p>
+    </div>
+    <div class="field field-token">
+      <label for="f-token-pause">Zugriffs-Token</label>
+      <input type="password" name="token" id="f-token-pause" autocomplete="current-password" placeholder="{{ 'Token eingeben' if writable else 'Nicht eingerichtet' }}"{% if not writable %} disabled{% endif %}>
+    </div>
+    <input type="hidden" name="paused" value="{{ '0' if cubes_paused else '1' }}">
+    <button type="submit" class="btn"{% if not writable %} disabled{% endif %}>{{ "Würfel wieder aktivieren" if cubes_paused else "Würfel vorübergehend pausieren" }}</button>
+  </section>
+</form>
+
 <form method="post" action="/cubes/template" id="template-form" novalidate>
   <section class="panel" aria-labelledby="template-title">
     <div class="panel-head">

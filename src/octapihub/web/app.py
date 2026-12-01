@@ -590,6 +590,7 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
             else {},
             "music_enabled": backend.settings.config.music.enabled,
             "music_targets": {t.id: t.name for t in backend.settings.config.music.targets},
+            "cubes_paused": bool(backend.cubes is not None and backend.cubes.paused),
             "weekdays": forms.WEEKDAYS,
             "templates": TEMPLATES,
             "option_shuffle": {"": "Wie die Playlist", "yes": "Zufällig", "no": "In Reihenfolge"},
@@ -864,6 +865,42 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
             "ok",
             "Aktion ausgelöst",
             f"„{name}“, {forms_label(name, face)}: die Aktion wird gleich ausgeführt.",
+        )
+
+    @app.post("/cubes/pause", response_class=HTMLResponse)
+    async def pause_cubes(request: Request) -> Response:
+        submitted, supplied = await _read_form(request)
+
+        def respond(
+            status: int, level: str, title: str, detail: str = "", code: str = ""
+        ) -> Response:
+            banner = {"level": level, "title": title, "detail": detail, "code": code}
+            values = forms.mapping_config_to_form(backend.settings.config)
+            return page(
+                request, "cubes.html", "cubes", status, **mapping_context(values, {}, banner)
+            )
+
+        problem = _access_problem(backend.token, supplied)
+        if problem is not None:
+            status, title, detail, code = problem
+            return respond(status, "error", title, detail, code)
+        if backend.cubes is None:
+            return respond(
+                409,
+                "warn",
+                "Die Aktionssteuerung ist in diesem Modus nicht aktiv",
+                "Starten Sie die Oberfläche mit einer Konfigurationsdatei.",
+                "CH-WEB-012",
+            )
+        paused = submitted.get("paused") == "1"
+        backend.cubes.set_paused(paused)
+        return respond(
+            200,
+            "ok",
+            "Würfel pausiert" if paused else "Würfel wieder aktiv",
+            "Physische Würfelbewegungen lösen vorübergehend keine Aktionen aus."
+            if paused
+            else "Würfelbewegungen lösen wieder Aktionen aus.",
         )
 
     @app.post("/cubes/manage", response_class=HTMLResponse)
@@ -1491,6 +1528,83 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
         if path is None:
             raise HTTPException(status_code=404, detail="Not found")
         return FileResponse(path, media_type=content_type_for(path.name))
+
+    def _ctl_auth_error(request: Request) -> JSONResponse | None:
+        header = request.headers.get("authorization", "")
+        supplied = header.removeprefix("Bearer ").strip() or request.headers.get(
+            "x-octapihub-token", ""
+        )
+        problem = _access_problem(backend.token, supplied)
+        if problem is None:
+            return None
+        status, title, detail, code = problem
+        return JSONResponse({"error": title, "detail": detail, "code": code}, status_code=status)
+
+    @app.get("/api/ctl/state")
+    def ctl_state(request: Request) -> JSONResponse:
+        err = _ctl_auth_error(request)
+        if err is not None:
+            return err
+        cubes_list = [
+            {
+                "name": s.name,
+                "role": s.role,
+                "connected": s.connected,
+                "state": s.state.value,
+                "last_value": s.last_value,
+                "battery_percent": s.battery_percent,
+            }
+            for s in (backend.cubes.statuses if backend.cubes is not None else ())
+        ]
+        scenes_list = [
+            {"id": sc.id, "name": sc.name, "group_id": sc.group_id}
+            for sc in (backend.hue.scenes if backend.hue is not None else ())
+        ]
+        return JSONResponse(
+            {
+                "paused": bool(backend.cubes is not None and backend.cubes.paused),
+                "cubes": cubes_list,
+                "scenes": scenes_list,
+            }
+        )
+
+    @app.post("/api/ctl/trigger")
+    async def ctl_trigger(request: Request) -> JSONResponse:
+        err = _ctl_auth_error(request)
+        if err is not None:
+            return err
+        try:
+            body = await request.json()
+        except ValueError:
+            return JSONResponse({"error": "Ungültiges JSON"}, status_code=400)
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "JSON-Objekt erwartet"}, status_code=400)
+        cube = body.get("cube")
+        face = body.get("face")
+        if not isinstance(cube, str) or isinstance(face, bool) or not isinstance(face, int):
+            return JSONResponse({"error": "cube (Text) und face (Zahl) nötig"}, status_code=422)
+        if backend.cubes is None:
+            return JSONResponse({"error": "Würfelsteuerung nicht aktiv"}, status_code=409)
+        batch_id = backend.cubes.trigger(cube, face, ignore_conditions=True)
+        if batch_id is None:
+            return JSONResponse({"error": "Keine Aktion ausgelöst"}, status_code=409)
+        return JSONResponse({"ok": True, "batch_id": batch_id})
+
+    @app.post("/api/ctl/pause")
+    async def ctl_pause(request: Request) -> JSONResponse:
+        err = _ctl_auth_error(request)
+        if err is not None:
+            return err
+        try:
+            body = await request.json()
+        except ValueError:
+            return JSONResponse({"error": "Ungültiges JSON"}, status_code=400)
+        if not isinstance(body, dict) or not isinstance(body.get("paused"), bool):
+            return JSONResponse({"error": "paused (true/false) nötig"}, status_code=422)
+        if backend.cubes is None:
+            return JSONResponse({"error": "Würfelsteuerung nicht aktiv"}, status_code=409)
+        backend.cubes.set_paused(body["paused"])
+        return JSONResponse({"ok": True, "paused": backend.cubes.paused})
 
     @app.get("/healthz")
     def healthz() -> dict[str, object]:

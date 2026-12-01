@@ -345,3 +345,23 @@ def test_run_cube_prunes_old_finished_entries(tmp_path: Path) -> None:
         assert Spy.pruned == [200000.0 - 86400.0]
 
     asyncio.run(scenario())
+
+
+def test_new_cube_event_supersedes_pending_actions(tmp_path: Path) -> None:
+    class DummyPlugin:
+        kind = "test"
+
+        async def execute(self, action: str, parameters: Mapping[str, object]) -> None:
+            return None
+
+    outbox = SQLiteOutbox(tmp_path / "state.db")
+    registry = PluginRegistry()
+    registry.register(DummyPlugin())
+    dispatcher = OutboxDispatcher(RuleEngine(rule_config()), outbox, registry, clock=lambda: 100.0)
+    first = dispatcher.enqueue_event(event("Licht", "light", 2))
+    assert first is not None
+    # A new event on the same cube cancels the still-pending batch from the old face.
+    second = dispatcher.enqueue_event(event("Licht", "light", 3))
+    assert second is None  # face 3 has no rule, yet pending face 2 batch is canceled
+    assert outbox.get_batch(first)[0].state is OutboxState.EXPIRED
+    assert outbox.get_batch(first)[0].last_error == "Superseded by cube turn"

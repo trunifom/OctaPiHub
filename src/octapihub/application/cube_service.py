@@ -67,6 +67,8 @@ class CubeService:
         self._dispatcher: OutboxDispatcher | None = None
         self._tasks: list[asyncio.Task[None]] = []
         self._listeners: list[ActivityListener] = []
+        self._paused = False
+        self._paused = False
         self._stop = asyncio.Event()
         self.error: str | None = None
         self.error_code: str | None = None
@@ -75,6 +77,15 @@ class CubeService:
     def config(self) -> AppConfig:
         """Configuration the service was built with."""
         return self._config
+
+    @property
+    def paused(self) -> bool:
+        """Whether physical cube turns are temporarily ignored (Do Not Disturb)."""
+        return self._paused
+
+    def set_paused(self, paused: bool) -> None:
+        """Pause or resume reactions to physical cube turns."""
+        self._paused = bool(paused)
 
     @property
     def running(self) -> bool:
@@ -216,6 +227,8 @@ class CubeService:
             event = await runtime.next_event()
             if event.orientation.kind is OrientationKind.FACE_CHANGE:
                 self._emit(CubeActivity("face", event.cube_name, event.orientation.value))
+            if self._paused:
+                continue
             try:
                 dispatcher.enqueue_event(event)
             except Exception:

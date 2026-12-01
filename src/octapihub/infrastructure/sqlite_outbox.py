@@ -90,9 +90,12 @@ class SQLiteOutbox:
         *,
         created_at: float,
         expires_at: float,
+        available_at: float | None = None,
     ) -> str:
         """Insert an ordered batch atomically."""
         _validate_times(created_at, expires_at)
+        not_before = created_at if available_at is None else available_at
+        _validate_time(not_before, "available_at")
         if not cube.strip():
             raise ValidationError("Outbox cube name must not be empty")
         if not actions:
@@ -125,7 +128,7 @@ class SQLiteOutbox:
                                 action.action,
                                 parameters_json,
                                 created_at,
-                                created_at,
+                                not_before,
                                 expires_at,
                             )
                             for sequence, (action, parameters_json) in enumerate(serialized)
@@ -305,6 +308,29 @@ class SQLiteOutbox:
         except sqlite3.Error as exc:
             raise OutboxError(
                 "Could not read outbox batch",
+                details={"reason": str(exc)},
+            ) from exc
+
+    def cancel_pending(self, cube: str, *, now: float) -> int:
+        """Mark pending entries for ``cube`` expired (superseded by a new turn)."""
+        _validate_time(now, "now")
+        try:
+            with self._use() as connection:
+                with connection:
+                    cursor = connection.execute(
+                        """
+                        UPDATE outbox
+                        SET status = 'expired',
+                            finished_at = ?,
+                            last_error = 'Superseded by cube turn'
+                        WHERE cube = ? AND status = 'pending'
+                        """,
+                        (now, cube),
+                    )
+                    return cursor.rowcount
+        except sqlite3.Error as exc:
+            raise OutboxError(
+                "Could not cancel pending outbox records",
                 details={"reason": str(exc)},
             ) from exc
 

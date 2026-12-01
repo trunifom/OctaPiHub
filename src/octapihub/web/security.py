@@ -25,6 +25,8 @@ ACTIONS: dict[str, str] = {
     "/cubes/manage": "Würfel hinzugefügt oder entfernt",
     "/cubes/trigger": "Würfelaktion von Hand ausgelöst",
     "/cubes/template": "Würfel-Vorlage angewendet",
+    "/cubes/pause": "Würfel pausiert oder fortgesetzt",
+    "/api/ctl": "Steuerbefehl über octapihubctl",
     "/light": "Licht-Einstellungen oder Licht-Aktion",
     "/music": "Musik-Einstellungen oder Wiedergabe",
     "/smarthome": "Smart-Home-Einstellungen oder Aktion",
