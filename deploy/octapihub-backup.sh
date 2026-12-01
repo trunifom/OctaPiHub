@@ -28,8 +28,38 @@ backup)
     [ -d "$CONFIG_DIR" ] || { echo "Einstellungsordner nicht gefunden: $CONFIG_DIR" >&2; exit 1; }
     archive="$target/octapihub-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
     umask 077
-    tar czf "$archive" -C / "${CONFIG_DIR#/}" "${DATA_DIR#/}" 2>/dev/null || {
+    # Datenbanken werden mit sqlite3 konsistent gesichert (ein reines Kopieren kann mitten in
+    # einer Schreibaktion einen kaputten Stand liefern); ohne sqlite3 wird kopiert.
+    stage="$(mktemp -d)"
+    trap 'rm -rf "$stage"' EXIT
+    mkdir -p "$stage/${CONFIG_DIR#/}" "$stage/${DATA_DIR#/}"
+    cp -a "$CONFIG_DIR/." "$stage/${CONFIG_DIR#/}/" || {
         echo "Sicherung fehlgeschlagen (Rechte? mit sudo ausführen)." >&2
+        rm -f "$archive"
+        exit 1
+    }
+    if [ -d "$DATA_DIR" ]; then
+        for item in "$DATA_DIR"/*; do
+            [ -e "$item" ] || continue
+            name="$(basename "$item")"
+            case "$name" in
+            *.sqlite3)
+                if command -v sqlite3 >/dev/null 2>&1; then
+                    sqlite3 "$item" ".backup '$stage/${DATA_DIR#/}/$name'" || {
+                        echo "Datenbank $name konnte nicht gesichert werden." >&2
+                        exit 1
+                    }
+                else
+                    cp -p "$item" "$stage/${DATA_DIR#/}/$name"
+                fi
+                ;;
+            *-wal | *-shm) ;;
+            *) cp -a "$item" "$stage/${DATA_DIR#/}/$name" ;;
+            esac
+        done
+    fi
+    tar czf "$archive" -C "$stage" "${CONFIG_DIR#/}" "${DATA_DIR#/}" || {
+        echo "Sicherung fehlgeschlagen (Archiv konnte nicht geschrieben werden)." >&2
         rm -f "$archive"
         exit 1
     }

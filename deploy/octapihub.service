@@ -17,7 +17,7 @@ TimeoutStartSec=90
 User=octapihub
 Group=octapihub
 # Zugriff auf Bluetooth (BlueZ), I2C (Sense HAT), den Joystick (input) und die Tonausgabe (audio).
-SupplementaryGroups=bluetooth i2c input audio
+SupplementaryGroups=bluetooth i2c input video audio
 WorkingDirectory=/var/lib/octapihub
 
 # Standardwerte; octapihub.env (optional, Rechte 0600) darf sie überschreiben und
@@ -47,7 +47,7 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_BLUETOOTH
 # Konfiguration und Zugangsdaten werden atomar im selben Ordner neu geschrieben.
 ReadWritePaths=/var/lib/octapihub /etc/octapihub
 UMask=0077

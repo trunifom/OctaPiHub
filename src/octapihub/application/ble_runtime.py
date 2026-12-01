@@ -136,6 +136,7 @@ class BleRuntime:
         decode_battery: Callable[[bytes], int] | None = None,
         supports_battery: CapabilityCheck | None = None,
         wall_clock: Callable[[], float] = time.time,
+        connection_lock: asyncio.Lock | None = None,
     ) -> None:
         self._config = config
         self._factory = transport_factory
@@ -149,7 +150,8 @@ class BleRuntime:
         self._decode_battery = decode_battery
         self._supports_battery = supports_battery
         self._wall_clock = wall_clock
-        self._connection_lock = asyncio.Lock()
+        self._shared_lock = connection_lock is not None
+        self._connection_lock = connection_lock or asyncio.Lock()
         self._stop = asyncio.Event()
         self._events: asyncio.Queue[CubeEvent] = asyncio.Queue(
             maxsize=self._tuning.event_queue_size
@@ -187,7 +189,8 @@ class BleRuntime:
             raise RuntimeError("BLE runtime has already been started")
         self._started = True
         self._stop = asyncio.Event()
-        self._connection_lock = asyncio.Lock()
+        if not self._shared_lock:
+            self._connection_lock = asyncio.Lock()
         self._tasks = [
             asyncio.create_task(self._run_cube(cube), name=f"octapihub-ble-{index}")
             for index, cube in enumerate(self._config.cubes)

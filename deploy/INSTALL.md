@@ -66,7 +66,7 @@ sudo apt install -y mpv yt-dlp alsa-utils
 Der Dienst läuft nicht als Administrator, sondern als eigener, eingeschränkter Benutzer.
 ```bash
 sudo useradd --system --create-home --home-dir /var/lib/octapihub --shell /usr/sbin/nologin octapihub
-sudo usermod -aG bluetooth,i2c,input,audio octapihub
+sudo usermod -aG bluetooth,i2c,input,video,audio octapihub
 sudo install -d -o octapihub -g octapihub -m 0750 /etc/octapihub /var/lib/octapihub
 sudo install -d -o root -g root -m 0755 /opt/octapihub
 # Musikordner (nicht unter /home: der Dienst darf /home aus Sicherheitsgründen nicht lesen)
@@ -75,12 +75,12 @@ sudo install -d -o octapihub -g octapihub -m 0755 /srv/music
 Kopieren Sie Ihre Musik später nach `/srv/music` (z. B. mit `scp` oder einem USB-Stick) und
 legen Sie sie dort in Ordnern ab (`/srv/music/Jazz/…`).
 
-**Kontrolle:** `id octapihub` zeigt die Gruppen `bluetooth`, `i2c`, `input` und `audio`.
+**Kontrolle:** `id octapihub` zeigt die Gruppen `bluetooth`, `i2c`, `input`, `video` und `audio`.
 
 ## 4. Programm installieren
 ```bash
 sudo git clone <Ihr-Repository> /opt/octapihub
-sudo python3 -m venv /opt/octapihub/venv
+sudo python3 -m venv --system-site-packages /opt/octapihub/venv
 sudo /opt/octapihub/venv/bin/pip install "/opt/octapihub[music]"
 ```
 `[music]` installiert zusätzlich `pychromecast` für Google-Lautsprecher. Ohne Google-Geräte

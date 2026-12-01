@@ -265,9 +265,16 @@ class BleakTransportFactory:
 class BleakDeviceScanner:
     """Scan for nearby devices with Bleak."""
 
+    def __init__(self, connection_lock: asyncio.Lock | None = None) -> None:
+        # Shared with the BLE runtime: BlueZ rejects a scan while a connect is in progress.
+        self._lock = connection_lock or asyncio.Lock()
+
     async def scan(self, adapter: str, seconds: float) -> list[FoundDevice]:
         try:
-            found = await BleakScanner.discover(timeout=seconds, return_adv=True, adapter=adapter)
+            async with self._lock:
+                found = await BleakScanner.discover(
+                    timeout=seconds, return_adv=True, bluez={"adapter": adapter}
+                )
         except Exception as exc:
             raise BleConnectionError(
                 "Bluetooth scan failed",

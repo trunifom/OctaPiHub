@@ -62,9 +62,9 @@ Die vollst√§ndige, nummerierte Anleitung (Betriebssystem, Benutzer, Programm, W√
 ```bash
 sudo apt install -y python3 python3-venv python3-pip git bluez mpv yt-dlp alsa-utils
 sudo useradd --system --create-home --home-dir /var/lib/octapihub --shell /usr/sbin/nologin octapihub
-sudo usermod -aG bluetooth,i2c,input,audio octapihub
+sudo usermod -aG bluetooth,i2c,input,video,audio octapihub
 sudo git clone <Ihr-Repository> /opt/octapihub
-sudo python3 -m venv /opt/octapihub/venv
+sudo python3 -m venv --system-site-packages /opt/octapihub/venv
 sudo /opt/octapihub/venv/bin/pip install "/opt/octapihub[music]"
 # Konfiguration und Token anlegen, dann:
 sudo cp /opt/octapihub/deploy/octapihub.service /etc/systemd/system/ && sudo systemctl enable --now octapihub

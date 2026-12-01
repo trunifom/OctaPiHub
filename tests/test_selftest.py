@@ -35,7 +35,7 @@ class FakeProbe(Probe):
         self.port_ok = True
         self.version = (3, 12)
         self.commands: dict[str, str | None] = {
-            "id": "octapihub bluetooth i2c input audio\n",
+            "id": "octapihub bluetooth i2c input video audio\n",
             "bluetoothctl": "Controller AA:BB Powered: yes\n",
             "aplay": "card 0: Headphones [bcm2835 Headphones]\n",
             "timedatectl": "yes\n",

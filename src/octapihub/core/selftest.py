@@ -173,7 +173,7 @@ def check_system(ctx: Context) -> list[Result]:
         ]
     groups = (ctx.probe.run(["id", "-nG"]) or "").split()
     if groups:
-        missing = [g for g in ("bluetooth", "i2c", "input", "audio") if g not in groups]
+        missing = [g for g in ("bluetooth", "i2c", "input", "video", "audio") if g not in groups]
         results.append(
             _ok("System", "Gruppen des Benutzers", ", ".join(sorted(groups)))
             if not missing

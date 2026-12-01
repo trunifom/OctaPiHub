@@ -287,3 +287,31 @@ def test_bleak_read_failures_are_translated_to_project_errors(failure: Exception
         asyncio.run(transport.read_characteristic(BATTERY_UUID))
 
     assert error.value.__cause__ is failure
+
+
+def test_scanner_uses_bleak3_bluez_adapter_argument_and_shared_lock(monkeypatch) -> None:
+    import asyncio
+
+    from octapihub.infrastructure.ble import bleak_transport as bt
+
+    calls: list[dict[str, object]] = []
+
+    async def fake_discover(**kwargs: object) -> dict[str, object]:
+        calls.append(kwargs)
+        return {}
+
+    monkeypatch.setattr(bt.BleakScanner, "discover", fake_discover)
+    lock = asyncio.Lock()
+    scanner = bt.BleakDeviceScanner(lock)
+
+    async def run() -> list[object]:
+        await lock.acquire()
+        task = asyncio.create_task(scanner.scan("hci0", 1.0))
+        await asyncio.sleep(0.01)
+        assert not calls  # waits while a connection holds the lock
+        lock.release()
+        return await task
+
+    assert asyncio.run(run()) == []
+    assert calls[0]["bluez"] == {"adapter": "hci0"}
+    assert "adapter" not in calls[0]

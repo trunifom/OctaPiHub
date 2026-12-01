@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -46,12 +47,26 @@ SMARTHOME_ACTION_TTL_SECONDS = 120.0
 MUSIC_ACTION_TTL_SECONDS = 60.0  # a pressed play button must not start music minutes later
 
 
-def build_sense_hat_service(config: AppConfig) -> SenseHatService:
+_DEFAULT_HISTORY_PATH = "data/sense-hat-history.sqlite3"
+
+
+def _history_path(configured: str, data_dir: str | Path | None) -> str:
+    """Keep the default history database inside ``--data-dir`` (read-only install dirs)."""
+    if data_dir is not None and configured == _DEFAULT_HISTORY_PATH:
+        return str(Path(data_dir) / "sense-hat-history.sqlite3")
+    return configured
+
+
+def build_sense_hat_service(
+    config: AppConfig, data_dir: str | Path | None = None
+) -> SenseHatService:
     """Create the Sense HAT service with the real adapter and SQLite history."""
     return SenseHatService(
         config.sense_hat,
         lambda settings: create_sense_hat_port(settings.hardware_version),
-        lambda settings: SQLiteSenseHatHistory(settings.history.database_path),
+        lambda settings: SQLiteSenseHatHistory(
+            _history_path(settings.history.database_path, data_dir)
+        ),
     )
 
 
@@ -119,6 +134,7 @@ def build_cube_service(
     state_dir: str | Path = "data",
     plugins: Iterable[ActionPlugin] = (),
     clock: Callable[[], datetime] | None = None,
+    ble_lock: asyncio.Lock | None = None,
 ) -> CubeService:
     """Create the cube pipeline with real Bluetooth, the SQLite outbox, and installed plugins.
 
@@ -136,6 +152,7 @@ def build_cube_service(
             battery_characteristic_uuid=BATTERY_LEVEL_CHARACTERISTIC_UUID,
             decode_battery=decode_battery_level,
             supports_battery=supports_battery_read,
+            connection_lock=ble_lock,
         )
 
     extra_plugins = tuple(plugins)

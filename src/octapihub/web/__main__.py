@@ -302,13 +302,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         secrets_file = SecretsFile(args.secrets, on_secret=redactor.add_secret)
         with contextlib.suppress(OctaPiHubError):
             secrets_file.read()
-        service = build_sense_hat_service(config)
+        service = build_sense_hat_service(config, args.data_dir)
         hue = build_hue_service(config, args.secrets, secrets_store=secrets_file)
         music, media = build_music_service(config, args.port)
         smarthome = build_smarthome_service(config, args.secrets, secrets_store=secrets_file)
         time_settings = TimeSettings(config.timezone)
+        ble_lock = asyncio.Lock()
         cubes = build_cube_service(
-            config, args.data_dir, plugins=(hue, music, smarthome), clock=time_settings.now
+            config,
+            args.data_dir,
+            plugins=(hue, music, smarthome),
+            clock=time_settings.now,
+            ble_lock=ble_lock,
         )
         system = SystemInfoReader(args.data_dir)
         matrix = build_matrix_service(
@@ -338,7 +343,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             smarthome=smarthome,
             time=time_settings,
             media=media,
-            scanner=BleakDeviceScanner(),
+            scanner=BleakDeviceScanner(ble_lock),
             discover_cast=discover_cast,
             list_audio_devices=list_audio_devices,
         )
