@@ -81,3 +81,10 @@ tls_server_name = ""
 [sense_hat]
 enabled = true
 hardware_version = "auto"
+
+# [matter]
+# enabled = false
+# port = 5540
+# device_name = "OctaPiHub"
+# expose_cubes = true
+# expose_sensors = true

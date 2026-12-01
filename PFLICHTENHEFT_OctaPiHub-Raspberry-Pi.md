@@ -332,6 +332,18 @@ Nachweis für einen Hardwaretest. Commits werden nach erfolgreicher Prüfung ers
 | 2026-11-26 15:36:02 +01:00 | `f2c99f02dae5030ac9506f5941c4dd0dc43dd8a9` | Frühere Versionen mit „Wiederherstellen“, Handy-Menü „Mehr“, App-Manifest, Warnung bei ungespeicherten Änderungen (NF-13). Nur mit dem Testclient geprüft. |
 | 2026-11-26 15:42:39 +01:00 | `01d91f0f23730dc6ae4d4f14f5ff8f5c05eca532` | Einrichtungsseite und automatische Kontrastprüfung nach WCAG AA (NF-14). Kein Test mit Screenreader oder echtem Browser. |
 
+| 2026-12-01 | `e0d67a6` | Linux-Mypy-Fix, korrigierte Fehlercodes (`CH-BLE-001`/`002`, `CH-HUE-002`/`003`), explizite `retryable`-Flags und `CH-*`-Codes im Outbox-Dispatcher. |
+| 2026-12-01 | `db77661` | Web-Security-Härtung (`/metrics`, `FailureLimiter`, Diagnose-Redaktion für Smart-Home-URLs/Hosts, DNS-Rebinding-Schutz für Webhooks, SSE-Client-Limit). |
+| 2026-12-01 | `91f180c` | Raspberry-Pi-Dienstgruppen (`video`), `--system-site-packages` in INSTALL/README, BlueZ-Scan/Connect-Lock, `--data-dir`-Verlaufspfad, Dockerfile, konsistentes `sqlite3 .backup`. Keine Hardwareprüfung. |
+| 2026-12-01 | `8d20cd7` | LED-Vorschau ohne Hardware, dynamische Würfelliste, Joystick-Langdruck, Offline-Lautsprecher-Isolation, Cast-Locks, Plain-HTTP-`MediaHttpServer` für HTTPS+Cast, Zeitzone in Diagrammen, Backups bei jedem Speichern, `smarthome`/`time` im Export. |
+| 2026-12-01 | `dd6c3c0` | Hue-Szenen und -Räume einmalig beim Start laden (10-s-Limit, nicht-blockierend bei Offline-Bridge). Nur gegen Fakes geprüft. |
+| 2026-12-01 | `d239634` | Totcode entfernt, I2C-Zugriffe per `RLock` serialisiert, `install_loop_handler` in Lifespan aktiviert, stündliche Outbox-Bereinigung. |
+| 2026-12-01 | `00bbce0` | Persistente SQLite-WAL-Verbindungen mit `close()`, 5-s-Cache für `SystemInfoReader`, adaptives Matrix-Polling (`View.animated`) + Event-Wakeup, LiveView-Fragment-Cache. |
+| 2026-12-01 | `5a5a95a` | `httpx` in Kernabhängigkeiten, Hue-Szenenfarben (CIE xy → sRGB) und 100 % lokale SSDP-/Config-Bridge-Suche auf `/light`. Nur `httpx.MockTransport`. |
+| 2026-12-01 | `e397e9b` | Outbox-Superseding (`cancel_pending` bei Würfeldrehung) + `asyncio.Event`-Wakeup, Würfel-Pause („Nicht stören“) unter `/cubes/pause`, `octapihubctl`-CLI + `/api/ctl/*`. |
+| 2026-12-01 | `25b4f7b` | Modularisierung von `core/config.py` in das Paket `core/config/{models,parsing,toml_io,__init__}.py`. |
+| 2026-12-01 | `6576f7f` | Variante A (100 % lokal): Matter-1.2-Bridge (`[matter]`, Verhoeff-Code, `MT:...`-SVG-QR, Node.js/`@matter/main`-Worker, `CH-MAT-001..003`) und `/kiosk`-Live-Dashboard für Google Nest Hub. Nur mit Fakes/TestClient geprüft, **kein** echter Nest Hub. |
+
 Die Einträge verweisen jeweils auf den Commit mit der Funktion. Änderungen an diesem
 Nachweis erfolgen in einem nachfolgenden Dokumentations-Commit, damit der tatsächliche
 Funktions-Commit-Hash festgehalten werden kann.

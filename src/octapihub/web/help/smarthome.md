@@ -11,8 +11,9 @@ Mit der Seite **Smart Home** löst eine Würfelseite (oder eine Joystick-Richtun
 | **Zigbee-Geräte über Zigbee2MQTT**, Tasmota/ESPHome mit MQTT, Node-RED | **MQTT-Nachricht** | mittel (Broker nötig) |
 | **Matter-Geräte**, Google-Home-Geräte, Zigbee, KNX, … die in **Home Assistant** eingebunden sind | **Home-Assistant-Dienst** | mittel (Home Assistant nötig) |
 
-### Und Matter, CoAP, …?
-- **Matter** wird nicht direkt gesprochen (ein Matter-„Controller“ ist ein eigenes, großes Programm mit Zertifikaten). Der empfohlene Weg: Binden Sie Ihre Matter-Geräte in **Home Assistant** ein (Einstellungen → Geräte & Dienste → Matter) und lösen Sie sie mit einer **Home-Assistant-Aktion** aus. Das funktioniert auch für Google-Home-Geräte, die Home Assistant kennt.
+### Google Home / Nest Hub (100 % lokal über Matter) & Kiosk
+- **Google Home / Nest Hub direkt ohne zusätzliche Zentrale (Variante A):** OctaPiHub enthält eine eigene lokale **Matter-1.2-Bridge** (über Node.js und `@matter/main`). Schalten Sie diese oben auf der Seite **Smart Home** ein: Sie erhalten sofort einen **QR-Code** (`MT:...`) und einen **11-stelligen Kopplungscode**. In der Google Home App wählen Sie *+ Hinzufügen → Gerät → Matter-fähiges Gerät* – Ihr Google Nest Hub bindet die Würfelseiten (1–8) und die Sense-HAT-Sensoren (Temperatur, Luftfeuchtigkeit, Luftdruck) 100 % lokal im WLAN ein.
+- **Nest Hub Kiosk-Ansicht:** Unter `/kiosk` finden Sie ein eigenständiges Live-Dashboard für Displays und Wand-Tablets.
 - **CoAP** (ein schlankes Protokoll für kleine Geräte) wird nicht unterstützt. Fast alle CoAP-Geräte sprechen zusätzlich HTTP oder lassen sich über Home Assistant oder MQTT erreichen.
 - Weitere Wünsche (z. B. direkte Zigbee-Anbindung) stehen im Pflichtenheft unter „Geplant“.
 

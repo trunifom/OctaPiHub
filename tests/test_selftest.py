@@ -331,7 +331,7 @@ def test_the_report_groups_by_area_and_shows_next_steps(tmp_path: Path) -> None:
 
 
 def test_every_check_is_registered() -> None:
-    assert len(CHECKS) == 9 and len({c.__name__ for c in CHECKS}) == 9
+    assert len(CHECKS) == 10 and len({c.__name__ for c in CHECKS}) == 10
 
 
 def test_the_real_probe_works_on_this_machine(tmp_path: Path) -> None:

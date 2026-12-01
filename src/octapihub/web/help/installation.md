@@ -41,6 +41,8 @@ Internetzugang für Würfel, Licht und lokale Musik; YouTube und Web-Radio brauc
 ```bash
 sudo apt update && sudo apt full-upgrade -y
 sudo apt install -y python3 python3-venv python3-pip git bluez
+# Optional für die lokale Matter-Bridge (Google Home / Nest Hub):
+# sudo apt install -y nodejs npm && sudo npm install -g @matter/main
 python3 --version        # muss 3.12 oder neuer sein
 ```
 Hat Ihr System nur eine ältere Python-Version, installieren Sie Python 3.12 oder neuer
