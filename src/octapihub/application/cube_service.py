@@ -225,7 +225,7 @@ class CubeService:
     async def _route(self, runtime: BleRuntime, dispatcher: OutboxDispatcher) -> None:
         while True:
             event = await runtime.next_event()
-            if event.orientation.kind is OrientationKind.FACE_CHANGE:
+            if event.orientation.kind in (OrientationKind.FACE_CHANGE, OrientationKind.NEUTRAL):
                 self._emit(CubeActivity("face", event.cube_name, event.orientation.value))
             if self._paused:
                 continue

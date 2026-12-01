@@ -423,8 +423,11 @@
   forms.forEach(function (form) {
     form.addEventListener("input", mark);
     form.addEventListener("change", mark);
-    form.addEventListener("submit", function () {
-      submitting = true;
+    form.addEventListener("submit", function (event) {
+      var btn = event.submitter;
+      if (!btn || btn.name !== "action" || !btn.value || btn.value === "save" || btn.value === "matter-save") {
+        submitting = true;
+      }
     });
   });
   window.addEventListener("beforeunload", function (event) {

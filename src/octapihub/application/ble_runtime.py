@@ -225,6 +225,7 @@ class BleRuntime:
         while not self._stop.is_set():
             transport: DeviceTransport | None = None
             reached_ready = False
+            status_ref = [status]
             try:
                 status = self._replace_status(
                     status,
@@ -239,7 +240,7 @@ class BleRuntime:
                     maxsize=self._tuning.notification_queue_size
                 )
                 disconnected = asyncio.Event()
-                status_ref = [status]
+                status_ref[0] = status
 
                 def queue_item(
                     payload: bytes | None,
@@ -416,6 +417,19 @@ class BleRuntime:
                             cube.role.value,
                             exc,
                         )
+                latest = status_ref[0]
+                if latest.last_value is not None or latest.battery_percent is not None:
+                    status = self._replace_status(
+                        status,
+                        last_value=latest.last_value
+                        if latest.last_value is not None
+                        else status.last_value,
+                        battery_percent=(
+                            latest.battery_percent
+                            if latest.battery_percent is not None
+                            else status.battery_percent
+                        ),
+                    )
                 if self._stop.is_set():
                     status = self._replace_status(
                         status,
