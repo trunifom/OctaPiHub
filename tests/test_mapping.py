@@ -521,6 +521,7 @@ def test_page_shows_a_tile_per_face_with_scene_choices_escaped(tmp_path: Path) -
 
 def test_page_without_scenes_explains_what_to_do(tmp_path: Path) -> None:
     rig = _Rig(tmp_path, [_mapping("Licht", 3, _scene_action("old-id"))])
+    rig.scenes = []  # the bridge has no scenes (start-up loads them)
     with rig.client() as client:
         text = client.get("/cubes").text
         assert "noch keine Hue-Szenen geladen" in text

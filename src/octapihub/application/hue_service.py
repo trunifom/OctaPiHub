@@ -28,6 +28,7 @@ from octapihub.core.errors import (
     ValidationError,
 )
 
+STARTUP_REFRESH_SECONDS = 10.0
 logger = logging.getLogger(__name__)
 
 _FIRST_RETRY_SECONDS = 1.0
@@ -207,6 +208,20 @@ class HueService:
         async with self._lock:
             await self._load()
             self._follow_lights()
+            await self._refresh_at_start()
+
+    async def _refresh_at_start(self) -> None:
+        """Read scenes and rooms once at boot so the display and cubes know them at once.
+
+        An unreachable bridge is not fatal: the error is recorded like any other and the
+        lists stay empty until the next manual or automatic refresh.
+        """
+        if self._gateway is None:
+            return
+        try:
+            await asyncio.wait_for(self.refresh_scenes(), timeout=STARTUP_REFRESH_SECONDS)
+        except Exception as exc:  # noqa: BLE001 - never block start-up
+            logger.warning("Hue scenes could not be read at start-up: %s", type(exc).__name__)
 
     async def stop(self) -> None:
         """Stop following the bridge's event stream."""

@@ -160,6 +160,35 @@ def test_start_with_stored_key_is_paired_without_contacting_the_bridge() -> None
     assert env.gateways[0].recalled == ["s1"]
 
 
+def test_start_reads_the_scenes_once_and_survives_an_unreachable_bridge() -> None:
+    env = _Env(secrets=_MemorySecrets({HUE_KEY_NAME: SECRET_KEY}))
+
+    async def scenario() -> None:
+        await env.service.start()
+        assert [s.id for s in env.service.scenes] == ["s1", "s2"]
+
+    run(scenario())
+
+    offline = _Env(secrets=_MemorySecrets({HUE_KEY_NAME: SECRET_KEY}))
+    original = offline._make_gateway
+
+    def failing(config: HueConfig, key: str) -> HueGateway:
+        gateway = original(config, key)
+        gateway.fail = TimeoutError("offline")  # type: ignore[attr-defined]
+        return gateway
+
+    offline.service = HueService(
+        ENABLED, offline.secrets, failing, offline._pair, clock=lambda: NOW
+    )
+
+    async def boot() -> None:
+        await offline.service.start()  # must not raise
+        assert offline.service.state is HueState.PAIRED
+        assert offline.service.scenes == ()
+
+    run(boot())
+
+
 # ---------- pairing ----------
 
 

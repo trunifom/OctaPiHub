@@ -218,6 +218,7 @@ def test_scene_stepping_without_scenes_or_group_is_explained() -> None:
     async def scenario() -> None:
         service, gateway = await started()
         gateway.scenes = []
+        await service.refresh_scenes()  # start-up already cached the earlier scenes
         with pytest.raises(ValidationError) as none:
             await service.execute("scene.next", {"group": "g-wz"})
         assert "Szenen" in none.value.user_message
