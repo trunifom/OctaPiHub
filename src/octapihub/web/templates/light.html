@@ -66,6 +66,15 @@
           <small class="help">Meist die Bridge-ID. Nötig, wenn das Zertifikat nicht auf die Adresse ausgestellt ist.</small>
         </div>
         <div class="field">
+          <label for="f-hue.pinned_cert_sha256">Zertifikat-Fingerabdruck (SHA-256, TOFU)</label>
+          <input type="text" name="hue.pinned_cert_sha256" id="f-hue.pinned_cert_sha256" autocomplete="off" value="{{ form.get('hue.pinned_cert_sha256', '') }}"{% if errors.get('hue.pinned_cert_sha256') %} aria-invalid="true" aria-describedby="err-hue.pinned_cert_sha256"{% endif %}>
+          {{ m.field_error(errors, 'hue.pinned_cert_sha256') }}
+          <small class="help">Optional: 64-stelliger SHA-256-Wert statt CA-Datei.</small>
+        </div>
+        <div class="field">
+          <button type="submit" name="action" value="pin-cert" class="btn"{% if not writable %} disabled{% endif %}>Zertifikat per SHA-256 abrufen</button>
+        </div>
+        <div class="field">
           <label for="f-hue.ca_file">Zertifikatsdatei (CA)</label>
           <input type="text" name="hue.ca_file" id="f-hue.ca_file" autocomplete="off" value="{{ form.get('hue.ca_file', '') }}"{% if errors.get('hue.ca_file') %} aria-invalid="true" aria-describedby="err-hue.ca_file"{% endif %}>
           {{ m.field_error(errors, 'hue.ca_file') }}

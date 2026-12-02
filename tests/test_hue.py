@@ -494,3 +494,36 @@ def test_scene_color_palette_and_local_bridge_discovery(monkeypatch: pytest.Monk
     )
     found = asyncio.run(hue_mod.discover_hue_bridges(candidates=("192.168.1.50",)))
     assert found == (hue_mod.DiscoveredBridge("192.168.1.50", "001788fffe123456", "Hue Home"),)
+
+
+def test_tofu_sha256_pinning_accepts_matching_cert_and_rejects_mismatch(
+    local_hue_server: tuple[int, _ServerState],
+) -> None:
+    from octapihub.infrastructure import hue as hue_mod
+
+    port, _state = local_hue_server
+    fp = asyncio.run(hue_mod.fetch_bridge_cert_sha256("127.0.0.1", port=port))
+    assert len(fp) == 64
+
+    ok_client = HueBridgeClient(
+        HueBridgeSettings(
+            host="127.0.0.1",
+            port=port,
+            application_key="test-only-application-key",
+            pinned_cert_sha256=fp,
+            minimum_request_interval_seconds=0.0,
+        )
+    )
+    assert asyncio.run(ok_client.list_scenes()) == (HueScene("scene-one", "Evening"),)
+
+    bad_client = HueBridgeClient(
+        HueBridgeSettings(
+            host="127.0.0.1",
+            port=port,
+            application_key="test-only-application-key",
+            pinned_cert_sha256="0" * 64,
+            minimum_request_interval_seconds=0.0,
+        )
+    )
+    with pytest.raises(HueCertificateError):
+        asyncio.run(bad_client.list_scenes())

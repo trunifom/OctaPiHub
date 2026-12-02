@@ -58,7 +58,11 @@ from octapihub.core.resilience import install_loop_handler
 from octapihub.core.timezone import LiveTimeZone, TimeSettings
 from octapihub.core.timezone import known_names as timezone_names
 from octapihub.core.watchdog import Watchdog
-from octapihub.infrastructure.hue import DiscoveredBridge, discover_hue_bridges
+from octapihub.infrastructure.hue import (
+    DiscoveredBridge,
+    discover_hue_bridges,
+    fetch_bridge_cert_sha256,
+)
 from octapihub.infrastructure.music.media import MediaRegistry, content_type_for
 from octapihub.infrastructure.system_info import SystemInfoReader
 from octapihub.web import forms
@@ -1351,6 +1355,20 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
                     "ok",
                     f"{len(bridges)} Bridge(s) gefunden – Felder ausgefüllt",
                     f"Gefunden: {listed}. Bitte noch auf „Einstellungen speichern“ klicken.",
+                )
+            if action == "pin-cert":
+                host = submitted.get("hue.host", "").strip()
+                port_text = submitted.get("hue.port", "443").strip()
+                if not host:
+                    return respond(422, "error", "Bitte zuerst die Adresse der Bridge eintragen")
+                port = int(port_text) if port_text.isdigit() else 443
+                fp = await fetch_bridge_cert_sha256(host, port=port)
+                submitted["hue.pinned_cert_sha256"] = fp
+                return respond(
+                    200,
+                    "ok",
+                    "Zertifikat-Fingerabdruck übernommen",
+                    f"SHA-256: {fp}. Bitte noch auf „Einstellungen speichern“ klicken.",
                 )
             if action in {"save", "pair"}:
                 result = forms.parse_hue_form(submitted, backend.settings.config)

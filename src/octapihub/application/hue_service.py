@@ -155,6 +155,7 @@ class HueService:
         self._gateway: HueGateway | None = None
         self._gateway_error: OctaPiHubError | None = None
         self._scenes: tuple[HueScene, ...] = ()
+        self._last_scene_id: str | None = None
         self._groups: tuple[HueGroup, ...] = ()
         self._cycle: dict[str, int] = {}
         self._scenes_checked_at: datetime | None = None
@@ -191,6 +192,15 @@ class HueService:
             self._live,
             tuple(sorted(self._light_state.items())) if self._live else (),
         )
+
+    @property
+    def last_scene_color(self) -> tuple[int, int, int] | None:
+        """Representative RGB color of the most recently activated scene, if known."""
+        if self._last_scene_id is not None:
+            for scene in self._scenes:
+                if scene.id == self._last_scene_id and scene.color is not None:
+                    return scene.color
+        return None
 
     @property
     def scenes(self) -> tuple[HueScene, ...]:
@@ -337,6 +347,9 @@ class HueService:
                 "Unsupported Hue action",
                 user_message="Diese Hue-Aktion wird nicht unterstützt.",
             )
+        sid = parameters.get("scene_id")
+        if isinstance(sid, str):
+            self._last_scene_id = sid
         scene_id = parameters.get("scene_id")
         if not isinstance(scene_id, str) or not scene_id.strip():
             raise ValidationError(
@@ -491,6 +504,7 @@ class HueService:
             self._cycle.get(key, -1), len(scenes), 1 if action == "scene.next" else -1
         )
         self._cycle[key] = index
+        self._last_scene_id = scenes[index].id
         await gateway.recall_scene(scenes[index].id)
 
     # ----- internals -----

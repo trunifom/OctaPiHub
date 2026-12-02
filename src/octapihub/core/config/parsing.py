@@ -375,7 +375,11 @@ def _optional_string(value: object, field: str) -> str:
 
 def _parse_hue(value: object) -> HueConfig:
     table = _require_table(value, "hue")
-    _check_keys(table, {"enabled", "host", "port", "ca_file", "tls_server_name"}, "hue")
+    _check_keys(
+        table,
+        {"enabled", "host", "port", "ca_file", "tls_server_name", "pinned_cert_sha256"},
+        "hue",
+    )
     defaults = HueConfig()
     enabled = _require_bool(table.get("enabled", defaults.enabled), "hue.enabled")
     host = _optional_string(table.get("host", defaults.host), "hue.host")
@@ -399,12 +403,22 @@ def _parse_hue(value: object) -> HueConfig:
         raise ValidationError(
             "hue.tls_server_name must be a hostname", details={"field": "hue.tls_server_name"}
         )
+    pinned_raw = _optional_string(
+        table.get("pinned_cert_sha256", defaults.pinned_cert_sha256), "hue.pinned_cert_sha256"
+    )
+    pinned = pinned_raw.replace(":", "").strip().lower()
+    if pinned and (len(pinned) != 64 or any(c not in "0123456789abcdef" for c in pinned)):
+        raise ValidationError(
+            "hue.pinned_cert_sha256 must be a 64-character hex SHA-256 fingerprint",
+            details={"field": "hue.pinned_cert_sha256"},
+        )
     return HueConfig(
         enabled=enabled,
         host=host,
         port=port,
         ca_file=_optional_string(table.get("ca_file", defaults.ca_file), "hue.ca_file"),
         tls_server_name=server_name,
+        pinned_cert_sha256=pinned,
     )
 
 

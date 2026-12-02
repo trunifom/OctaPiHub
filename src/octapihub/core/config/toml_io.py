@@ -151,6 +151,7 @@ def hue_table(hue: HueConfig) -> dict[str, object]:
         "port": hue.port,
         "ca_file": hue.ca_file,
         "tls_server_name": hue.tls_server_name,
+        "pinned_cert_sha256": hue.pinned_cert_sha256,
     }
 
 
@@ -550,6 +551,11 @@ def _serialize_config(config: AppConfig) -> str:
             f"port = {hue.port}",
             f"ca_file = {_toml_string(hue.ca_file)}",
             f"tls_server_name = {_toml_string(hue.tls_server_name)}",
+            *(
+                [f"pinned_cert_sha256 = {_toml_string(hue.pinned_cert_sha256)}"]
+                if hue.pinned_cert_sha256
+                else []
+            ),
         ]
     )
     music = validated.music

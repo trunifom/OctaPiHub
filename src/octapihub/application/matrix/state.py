@@ -56,6 +56,7 @@ class DisplayState:
     now: datetime
     cubes: tuple[CubeDisplay, ...] = ()
     hue_level: str = "off"
+    hue_color: tuple[int, int, int] | None = None
     sense_level: str = "off"
     host_level: str = "off"
     joystick_faces: tuple[int, ...] = ()

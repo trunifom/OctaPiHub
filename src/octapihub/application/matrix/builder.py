@@ -83,6 +83,7 @@ class DisplayStateBuilder:
             now=self._clock(),
             cubes=self._cube_displays(),
             hue_level=self._hue_level(),
+            hue_color=getattr(self._hue, "last_scene_color", None) if self._hue else None,
             sense_level=self._sense_level(),
             host_level=self._host(),
             joystick_faces=self._faces(),

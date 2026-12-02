@@ -733,7 +733,10 @@ class LampView(View):
     has_edit_mode = True
 
     def render(self, ctx: ViewContext) -> Frame:
-        _name, color = LAMP_PRESETS[ctx.ui.lamp_index % len(LAMP_PRESETS)]
+        if ctx.ui.lamp_index == 0 and ctx.state.hue_color is not None and not ctx.ui.edit_mode:
+            color = ctx.state.hue_color
+        else:
+            _name, color = LAMP_PRESETS[ctx.ui.lamp_index % len(LAMP_PRESETS)]
         canvas = Canvas(scale(color, ctx.ui.lamp_value / 100))
         if ctx.ui.edit_mode and blink(ctx.t, 1.5):
             canvas.set(0, 0, WHITE)

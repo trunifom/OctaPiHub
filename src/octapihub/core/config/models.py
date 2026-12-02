@@ -257,6 +257,7 @@ class HueConfig:
     port: int = DEFAULT_HUE_PORT
     ca_file: str = ""
     tls_server_name: str = ""
+    pinned_cert_sha256: str = ""
 
 
 class MusicTargetKind(StrEnum):

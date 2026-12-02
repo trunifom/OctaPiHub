@@ -88,6 +88,7 @@ def build_hue_service(
                 ca_file=Path(settings.ca_file) if settings.ca_file else None,
                 port=settings.port,
                 tls_server_name=settings.tls_server_name or None,
+                pinned_cert_sha256=settings.pinned_cert_sha256 or None,
             )
         )
 
@@ -97,6 +98,7 @@ def build_hue_service(
             port=settings.port,
             ca_file=Path(settings.ca_file) if settings.ca_file else None,
             tls_server_name=settings.tls_server_name or None,
+            pinned_cert_sha256=settings.pinned_cert_sha256 or None,
         )
 
     return HueService(config.hue, secrets_store or SecretsFile(secrets_path), make_gateway, pair)

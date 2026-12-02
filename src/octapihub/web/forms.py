@@ -298,6 +298,9 @@ HUE_FIELD_MESSAGES: Mapping[str, str] = {
         "leer lassen."
     ),
     "hue.ca_file": "Der Pfad darf nur eine Zeile enthalten.",
+    "hue.pinned_cert_sha256": (
+        "Bitte 64 Hex-Zeichen (SHA-256-Fingerabdruck) eingeben oder leer lassen."
+    ),
 }
 
 
@@ -309,6 +312,7 @@ def hue_config_to_form(hue: HueConfig) -> dict[str, str]:
         "hue.port": str(hue.port),
         "hue.ca_file": hue.ca_file,
         "hue.tls_server_name": hue.tls_server_name,
+        "hue.pinned_cert_sha256": hue.pinned_cert_sha256,
     }
 
 
@@ -331,6 +335,7 @@ def parse_hue_form(form: Mapping[str, str], current: AppConfig) -> FormResult:
         "port": port,
         "ca_file": form.get("hue.ca_file", "").strip(),
         "tls_server_name": form.get("hue.tls_server_name", "").strip(),
+        "pinned_cert_sha256": form.get("hue.pinned_cert_sha256", "").strip(),
     }
     if not errors:
         try:

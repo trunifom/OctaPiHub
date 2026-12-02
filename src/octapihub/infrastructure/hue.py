@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
+import hmac
 import http.client
 import ipaddress
 import json
@@ -63,6 +65,7 @@ class HueBridgeSettings:
     timeout_seconds: float = 5.0
     minimum_request_interval_seconds: float = _DEFAULT_REQUEST_INTERVAL_SECONDS
     tls_server_name: str | None = None
+    pinned_cert_sha256: str | None = None
     stream_timeout_seconds: float = 90.0  # the bridge sends a keep-alive far more often
 
     def __post_init__(self) -> None:
@@ -128,24 +131,39 @@ class _NamedHTTPSConnection(http.client.HTTPSConnection):
     def __init__(
         self,
         *args: Any,
-        server_name: str,
+        server_name: str | None,
         tls_context: ssl.SSLContext,
+        pinned_sha256: str | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, context=tls_context, **kwargs)
         self._server_name = server_name
         self._tls_context = tls_context
+        self._pinned_sha256 = pinned_sha256
 
     def connect(self) -> None:
         http.client.HTTPConnection.connect(self)
         self.sock = self._tls_context.wrap_socket(self.sock, server_hostname=self._server_name)
+        if self._pinned_sha256:
+            der = self.sock.getpeercert(binary_form=True)
+            if not der:
+                raise ssl.SSLCertVerificationError("Hue Bridge presented no certificate")
+            actual = hashlib.sha256(der).hexdigest()
+            if not hmac.compare_digest(actual, self._pinned_sha256):
+                raise ssl.SSLCertVerificationError("Hue Bridge certificate fingerprint mismatch")
 
 
 class _NamedHTTPSHandler(HTTPSHandler):
-    def __init__(self, context: ssl.SSLContext, server_name: str) -> None:
+    def __init__(
+        self,
+        context: ssl.SSLContext,
+        server_name: str | None,
+        pinned_sha256: str | None = None,
+    ) -> None:
         super().__init__(context=context)
         self._named_context = context
         self._server_name = server_name
+        self._pinned_sha256 = pinned_sha256
 
     def https_open(self, req: Request) -> http.client.HTTPResponse:
         def connection(host: str, **kwargs: Any) -> http.client.HTTPSConnection:
@@ -154,6 +172,7 @@ class _NamedHTTPSHandler(HTTPSHandler):
                 host,
                 server_name=self._server_name,
                 tls_context=self._named_context,
+                pinned_sha256=self._pinned_sha256,
                 **kwargs,
             )
 
@@ -161,7 +180,7 @@ class _NamedHTTPSHandler(HTTPSHandler):
 
 
 def _build_opener(
-    ca_file: Path | None, server_name: str | None
+    ca_file: Path | None, server_name: str | None, pinned_sha256: str | None = None
 ) -> tuple[ssl.SSLContext, OpenerDirector]:
     context = ssl.create_default_context()
     context.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -173,9 +192,18 @@ def _build_opener(
                 "Could not load the configured Hue CA certificate",
                 details={"reason": type(exc).__name__},
             ) from exc
-    https_handler: HTTPSHandler = (
-        _NamedHTTPSHandler(context, server_name) if server_name else HTTPSHandler(context=context)
-    )
+    https_handler: HTTPSHandler
+    if pinned_sha256 and ca_file is None:
+        pin_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        pin_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        pin_ctx.check_hostname = False
+        pin_ctx.verify_mode = ssl.CERT_NONE
+        https_handler = _NamedHTTPSHandler(pin_ctx, server_name, pinned_sha256)
+        context = pin_ctx
+    elif server_name or pinned_sha256:
+        https_handler = _NamedHTTPSHandler(context, server_name, pinned_sha256)
+    else:
+        https_handler = HTTPSHandler(context=context)
     opener = build_opener(ProxyHandler({}), https_handler, _NoRedirectHandler())
     return context, opener
 
@@ -257,7 +285,9 @@ class HueBridgeClient:
 
     def __init__(self, settings: HueBridgeSettings) -> None:
         self._settings = settings
-        self._ssl_context, self._opener = _build_opener(settings.ca_file, settings.tls_server_name)
+        self._ssl_context, self._opener = _build_opener(
+            settings.ca_file, settings.tls_server_name, settings.pinned_cert_sha256
+        )
         self._request_lock = asyncio.Lock()
         self._next_request_at = 0.0
 
@@ -553,6 +583,7 @@ async def pair_bridge(
     port: int = 443,
     ca_file: Path | None = None,
     tls_server_name: str | None = None,
+    pinned_cert_sha256: str | None = None,
     timeout_seconds: float = 10.0,
 ) -> str:
     """Create an application key; the bridge's link button must have been pressed.
@@ -567,7 +598,7 @@ async def pair_bridge(
         _validate_host(tls_server_name)
     if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
         raise ValidationError("Hue port must be an integer from 1 to 65535")
-    _context, opener = _build_opener(ca_file, tls_server_name)
+    _context, opener = _build_opener(ca_file, tls_server_name, pinned_cert_sha256)
     body = json.dumps({"devicetype": _PAIRING_DEVICE_TYPE, "generate_clientkey": False})
     request = Request(
         f"https://{_url_host(host)}:{port}/api",
@@ -701,6 +732,33 @@ def _ssdp_hosts(timeout_seconds: float) -> list[str]:
         except OSError:
             return hosts
     return hosts
+
+
+def _fetch_cert_sha256_sync(host: str, port: int, timeout_seconds: float) -> str:
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    try:
+        with socket.create_connection((host, port), timeout=timeout_seconds) as raw:
+            with ctx.wrap_socket(raw, server_hostname=host) as tls:
+                der = tls.getpeercert(binary_form=True)
+    except OSError as exc:
+        raise HueBridgeError(
+            "Could not fetch Hue Bridge certificate",
+            details={"reason": type(exc).__name__},
+        ) from exc
+    if not der:
+        raise HueCertificateError("Hue Bridge presented no certificate")
+    return hashlib.sha256(der).hexdigest()
+
+
+async def fetch_bridge_cert_sha256(
+    host: str, *, port: int = 443, timeout_seconds: float = 5.0
+) -> str:
+    """Fetch the TLS SHA-256 fingerprint of a local Hue Bridge for TOFU pinning."""
+    _validate_host(host)
+    return await asyncio.to_thread(_fetch_cert_sha256_sync, host, port, timeout_seconds)
 
 
 async def discover_hue_bridges(
