@@ -645,3 +645,23 @@ def test_ttl_by_kind_applies_to_mixed_batches_and_is_validated(tmp_path: Path) -
     assert batch is not None
     (entry,) = outbox.get_batch(batch)
     assert entry.expires_at - entry.created_at == pytest.approx(5)
+
+
+def test_kiosk_action_casts_url_to_capable_player_and_rejects_missing_url() -> None:
+    service, factory, _ = make()
+    opened: list[str] = []
+
+    async def fake_open(url: str) -> None:
+        opened.append(url)
+
+    player = factory.create(WZ)
+    player.open_url = fake_open  # type: ignore[attr-defined]
+    factory.create = lambda target: player  # type: ignore[method-assign]
+
+    async def scenario() -> None:
+        with pytest.raises(MusicNotConfiguredError):
+            await service.execute("kiosk", {"target": "wz"})
+        await service.execute("kiosk", {"target": "wz", "url": "http://192.168.1.10:8080/kiosk"})
+
+    run(scenario())
+    assert opened == ["http://192.168.1.10:8080/kiosk"]

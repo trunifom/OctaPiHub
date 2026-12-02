@@ -72,6 +72,7 @@ class MusicAction(StrEnum):
     VOLUME_SET = "volume.set"
     VOLUME_UP = "volume.up"
     VOLUME_DOWN = "volume.down"
+    KIOSK = "kiosk"
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,6 +271,8 @@ class MusicService:
             await self._transport(target, kind.value, call)
         elif kind is MusicAction.TOGGLE:
             await self._toggle(config, parameters)
+        elif kind is MusicAction.KIOSK:
+            await self._kiosk(config, parameters)
         else:
             await self._volume(config, kind, parameters)
 
@@ -401,6 +404,32 @@ class MusicService:
                 (lambda p: p.stop()) if kind is MusicAction.STOP else (lambda p: p.pause())
             )
             await self._transport(target, kind.value, call)
+
+    async def _kiosk(self, config: MusicConfig, parameters: Mapping[str, object]) -> None:
+        target = self._pick_transport_target(config, parameters)
+        raw_url = parameters.get("url")
+        if raw_url is not None and (not isinstance(raw_url, str) or not raw_url.strip()):
+            raise MusicSourceError(
+                "Kiosk URL must be a non-empty string",
+                user_message="Die Kiosk-Adresse ist ungültig.",
+            )
+        url = raw_url.strip() if isinstance(raw_url, str) else ""
+        if not url:
+            raise MusicNotConfiguredError(
+                "Kiosk URL is missing",
+                user_message="Bitte eine Kiosk-URL (z. B. http://<Pi-IP>:8080/kiosk) angeben.",
+            )
+
+        async def _open(player: MusicPlayer) -> None:
+            open_fn = getattr(player, "open_url", None)
+            if not callable(open_fn):
+                raise MusicTargetError(
+                    "Target does not support kiosk display",
+                    user_message="Dieses Wiedergabegerät unterstützt keine Kiosk-Anzeige.",
+                )
+            await open_fn(url)
+
+        await self._transport(target, "kiosk", _open)
 
     async def _toggle(self, config: MusicConfig, params: Mapping[str, object]) -> None:
         target = self._pick_transport_target(config, params)

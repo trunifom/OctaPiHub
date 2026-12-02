@@ -201,3 +201,9 @@ Dieselben Handbücher stehen **in der Oberfläche unter „Hilfe“** zum Nachsc
 
 ## Lizenz
 Eine Lizenz ist noch nicht gewählt; vor einer Veröffentlichung müssen Lizenz und Rechte an übernommenem Code geklärt werden. Geheimnisse und persönliche Betriebsdaten gehören nicht in das Repository.
+
+## Neue Funktionen: Google Home / Nest Hub (100 % lokal) & `octapihubctl`
+
+- **Lokale Matter-1.2-Bridge (`[matter]`):** Unter *Smart Home* aktivierbar; stellt Würfelseiten (1–8) und Sense-HAT-Sensoren ohne Cloud direkt für Google Home / Google Nest Hub bereit (inklusive QR-Code `MT:...` und 11-stelligem Code).
+- **Nest Hub `/kiosk`-Ansicht:** Unter `/kiosk` steht ein eigenständiges Live-Dashboard für Displays und Wand-Tablets bereit (auch per Musik-Aktion `kiosk` via DashCast aufrufbar).
+- **Kommandozeilen-Tool `octapihubctl`:** Steuert eine laufende Instanz lokal (`status`, `cubes`, `scenes`, `pause`, `resume`, `trigger <würfel> <seite>`).

@@ -345,6 +345,7 @@ Nachweis für einen Hardwaretest. Commits werden nach erfolgreicher Prüfung ers
 | 2026-12-01 | `6576f7f` | Variante A (100 % lokal): Matter-1.2-Bridge (`[matter]`, Verhoeff-Code, `MT:...`-SVG-QR, Node.js/`@matter/main`-Worker, `CH-MAT-001..003`) und `/kiosk`-Live-Dashboard für Google Nest Hub. Nur mit Fakes/TestClient geprüft, **kein** echter Nest Hub. |
 
 | 2026-12-01 | `6782c74` | BLE-Status (`last_value`/`battery_percent`) beim Beenden erhalten, `NEUTRAL`-Aktivität (Seite 0) senden, `beforeunload` bei Nicht-Speicher-Buttons schützen. |
+| 2026-12-01 | `d4a54ef` | `CastPlayer.open_url` (DashCast für `/kiosk`) und bereinigte Pflichtenheft-IDs (`F-U10`, `NF-15`, `NF-16`). Nur mit Fakes geprüft. |
 
 Die Einträge verweisen jeweils auf den Commit mit der Funktion. Änderungen an diesem
 Nachweis erfolgen in einem nachfolgenden Dokumentations-Commit, damit der tatsächliche
