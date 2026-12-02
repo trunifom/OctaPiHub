@@ -610,3 +610,29 @@ def test_three_cubes_get_three_editors_and_independent_mappings(tmp_path: Path) 
     saved = load_config(rig.path).mappings
     assert [(m.cube, m.face) for m in saved] == [("Licht", 1)]
     assert len(rig.cubes.statuses) in {0, 3}
+
+
+def test_multi_action_steps_can_be_composed_in_mapping_form(tmp_path: Path) -> None:
+    rig = _Rig(tmp_path)
+    client = _loaded_client(rig)
+    try:
+        values = forms.mapping_config_to_form(rig.settings.config)
+        values["map.0.1"] = "scene-abend"
+        values["map.0.1.step2"] = "scene-hell"
+        response = _post(client, values)
+        assert response.status_code == 200
+    finally:
+        client.__exit__(None, None, None)
+    saved = [m for m in load_config(rig.path).mappings if m.cube == "Licht" and m.face == 1]
+    assert len(saved) == 1
+    assert [a.parameters["scene_id"] for a in saved[0].actions] == ["scene-abend", "scene-hell"]
+
+    fresh = rig.settings.config
+    from dataclasses import replace
+
+    fresh = replace(fresh, mappings=())
+    values["map.0.1.step2_delay"] = "2.5"
+    parsed = forms.parse_mapping_form(values, fresh, ["scene-abend", "scene-hell"])
+    assert parsed.mappings is not None
+    face1 = next(m for m in parsed.mappings if m["cube"] == "Licht" and m["face"] == 1)
+    assert face1["actions"][1]["delay_seconds"] == 2.5  # type: ignore[index]

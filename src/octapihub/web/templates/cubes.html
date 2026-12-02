@@ -230,6 +230,39 @@
             {% endif %}
             {% if not tile.locked %}
             <fieldset class="timing">
+              <legend>Weitere Aktionen (Schrittfolge)</legend>
+              {% for step_no in (2, 3) %}
+              {% set sfield = tile.field ~ '.step' ~ step_no %}
+              {% set dfield = sfield ~ '_delay' %}
+              <label for="f-{{ sfield }}">Schritt {{ step_no }}</label>
+              <select name="{{ sfield }}" id="f-{{ sfield }}"{% if map_errors.get(sfield) %} aria-invalid="true"{% endif %}>
+                <option value="">Kein weiterer Schritt</option>
+                {% if scene_options %}<optgroup label="Licht: Szene einschalten">
+                {% for scene in scene_options %}<option value="{{ scene.id }}"{% if scene.id == map_form.get(sfield, '') %} selected{% endif %}>{{ scene.name }}</option>{% endfor %}
+                </optgroup>{% endif %}
+                {% for group_label, items in light_groups %}
+                <optgroup label="{{ group_label }}">
+                  {% for value, label in items %}<option value="{{ value }}"{% if value == map_form.get(sfield, '') %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </optgroup>
+                {% endfor %}
+                {% for group_label, items in music_groups %}
+                <optgroup label="{{ group_label }}">
+                  {% for value, label in items %}<option value="{{ value }}"{% if value == map_form.get(sfield, '') %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </optgroup>
+                {% endfor %}
+                {% if home_actions %}
+                <optgroup label="Smart Home">
+                  {% for value, label in home_actions %}<option value="{{ value }}"{% if value == map_form.get(sfield, '') %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </optgroup>
+                {% endif %}
+              </select>
+              {{ m.field_error(map_errors, sfield) }}
+              <label for="f-{{ dfield }}">Verzögerung Schritt {{ step_no }} (Sekunden)</label>
+              <input type="number" name="{{ dfield }}" id="f-{{ dfield }}" min="0" max="30" step="0.5" inputmode="decimal" placeholder="0" value="{{ map_form.get(dfield, '') }}"{% if map_errors.get(dfield) %} aria-invalid="true"{% endif %}>
+              {{ m.field_error(map_errors, dfield) }}
+              {% endfor %}
+            </fieldset>
+            <fieldset class="timing">
               <legend>Zeit</legend>
               <label for="f-{{ tile.field }}.delay">Verzögerung (Sekunden)</label>
               <input type="number" name="{{ tile.field }}.delay" id="f-{{ tile.field }}.delay" min="0" max="30" step="0.5" inputmode="decimal" placeholder="0" value="{{ tile.delay }}"{% if map_errors.get(tile.field ~ '.delay') %} aria-invalid="true"{% endif %}>

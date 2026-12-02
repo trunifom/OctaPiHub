@@ -878,6 +878,47 @@ def parse_mapping_form(
     for entry in result:
         if id(entry) in locked:
             continue
+        raw_face = entry["face"]
+        assert isinstance(raw_face, int)
+        key = (str(entry["cube"]).casefold(), raw_face)
+        sfield = fields.get(key)
+        if sfield is not None:
+            for step_no in (2, 3):
+                step_key = f"{sfield}.step{step_no}"
+                delay_key = f"{step_key}_delay"
+                extra_choice = form.get(step_key, "").strip()
+                if not extra_choice:
+                    continue
+                extra_action = _resolve_extra_action(
+                    extra_choice,
+                    step_key,
+                    form.get(f"{sfield}.group", "").strip(),
+                    known,
+                    playlists,
+                    groups,
+                    home_ids,
+                    errors,
+                )
+                if extra_action is None:
+                    continue
+                raw_delay = form.get(delay_key, "").strip()
+                if raw_delay:
+                    try:
+                        delay_val = float(raw_delay.replace(",", "."))
+                    except ValueError:
+                        errors[delay_key] = "Bitte eine Zahl von 0 bis 30 eingeben."
+                        continue
+                    if not 0.0 <= delay_val <= 30.0:
+                        errors[delay_key] = "Bitte eine Zahl von 0 bis 30 eingeben."
+                        continue
+                    if delay_val > 0.0:
+                        extra_action["delay_seconds"] = delay_val
+                actions_list = entry["actions"]
+                assert isinstance(actions_list, list)
+                actions_list.append(extra_action)
+    for entry in result:
+        if id(entry) in locked:
+            continue
         field = fields[(str(entry["cube"]).casefold(), int(str(entry["face"])))]
         timing = _timing_from_form(form, field, errors)
         if timing is not None:
@@ -956,3 +997,47 @@ def _music_options_from_form(
 
 def _raw_mapping(mapping: RuleMappingConfig) -> dict[str, object]:
     return mapping_table(mapping)
+
+
+def _resolve_extra_action(
+    chosen: str,
+    field: str,
+    group: str,
+    known_scenes: set[str],
+    playlists: set[str],
+    groups: set[str],
+    home_ids: set[str],
+    errors: dict[str, str],
+) -> dict[str, object] | None:
+    if len(chosen) > MAX_SCENE_ID_LENGTH or any(ord(c) < 32 for c in chosen):
+        errors[field] = "Diese Auswahl ist ungültig."
+        return None
+    if chosen.startswith(HOME_PREFIX):
+        home_id = chosen.removeprefix(HOME_PREFIX)
+        if home_id not in home_ids:
+            errors[field] = "Diese Smart-Home-Aktion gibt es nicht."
+            return None
+        return {"kind": "smarthome", "action": "trigger", "parameters": {"id": home_id}}
+    if chosen.startswith(HUE_PREFIX):
+        if group and group not in groups:
+            errors[field] = "Diese Lampengruppe ist nicht geladen."
+            return None
+        light = hue_choice_action(chosen, group)
+        if light is None:
+            errors[field] = "Diese Auswahl ist ungültig."
+        return light
+    if chosen.startswith(MUSIC_PREFIX):
+        action = music_choice_action(chosen)
+        if action is None:
+            errors[field] = "Diese Auswahl ist ungültig."
+            return None
+        params = action.get("parameters")
+        playlist = params.get("playlist") if isinstance(params, dict) else None
+        if playlist is not None and playlist not in playlists:
+            errors[field] = "Diese Playlist gibt es nicht."
+            return None
+        return action
+    if chosen not in known_scenes:
+        errors[field] = "Diese Hue-Szene ist nicht geladen."
+        return None
+    return {"kind": "hue", "action": "scene.activate", "parameters": {"scene_id": chosen}}
