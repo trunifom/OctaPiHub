@@ -29,12 +29,8 @@ logger = logging.getLogger(__name__)
 
 
 def forms_label(source: str, face: int) -> str:
-    if source == JOYSTICK_SOURCE:
-        return (
-            JOYSTICK_FACE_LABELS[face]
-            if 0 <= face < len(JOYSTICK_FACE_LABELS)
-            else f"Richtung {face}"
-        )
+    if source == JOYSTICK_SOURCE and 1 <= face <= len(JOYSTICK_FACE_LABELS):
+        return JOYSTICK_FACE_LABELS[face - 1].lower()
     return "Halterung" if face == 0 else f"Seite {face}"
 
 

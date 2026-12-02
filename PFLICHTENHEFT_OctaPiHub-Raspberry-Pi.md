@@ -350,6 +350,8 @@ Nachweis für einen Hardwaretest. Commits werden nach erfolgreicher Prüfung ers
 | 2026-12-01 | `bbb9447` | Hue-TOFU-SHA-256-Zertifikats-Pinning (`pinned_cert_sha256`, Button auf `/light`) und Szenenfarbe auf `LampView` der LED-Matrix. Nur gegen lokalen TLS-Testserver/Fakes. |
 | 2026-12-01 | `dc0b646` | Mehrfachaktionen-Editor (Schritt 2 & 3 inkl. `delay_seconds`) direkt auf `/cubes`. Nur mit TestClient geprüft. |
 | 2026-12-01 | `8fe4c29` | `web/ctl_routes.py` ausgelagert und Matter-Demo (`FakeMatterBridgeRunner`) in `--demo` aktiviert. |
+| 2026-12-01 | `7d06f54` | `LiveView`-Kontext-Diff (spart unnötiges Jinja2-SSE-Rendering), `web/display_routes.py` ausgelagert und `MediaHttpServer`-Cleanup beim Beenden. |
+| 2026-12-01 | `1cd2db5` | `web/cube_routes.py` und `web/light_routes.py` aus `web/app.py` ausgelagert (~500 Zeilen kürzer). |
 
 Die Einträge verweisen jeweils auf den Commit mit der Funktion. Änderungen an diesem
 Nachweis erfolgen in einem nachfolgenden Dokumentations-Commit, damit der tatsächliche

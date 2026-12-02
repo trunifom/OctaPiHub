@@ -423,7 +423,14 @@ def test_faces_with_other_actions_are_locked_and_preserved(tmp_path: Path) -> No
     config = _config(
         tmp_path,
         [
-            _mapping("Licht", 2, _scene_action("a"), _scene_action("b")),
+            _mapping(
+                "Licht",
+                2,
+                _scene_action("a"),
+                _scene_action("b"),
+                _scene_action("c"),
+                _scene_action("d"),
+            ),
             _mapping("Licht", 3, {"kind": "audio", "action": "play", "parameters": {"x": 1}}),
         ],
     )
@@ -581,7 +588,16 @@ def test_wrong_token_blocks_mapping_changes(tmp_path: Path, token: str | None) -
 def test_locked_face_is_shown_read_only(tmp_path: Path) -> None:
     rig = _Rig(
         tmp_path,
-        [_mapping("Licht", 2, _scene_action("a"), _scene_action("b"))],
+        [
+            _mapping(
+                "Licht",
+                2,
+                _scene_action("a"),
+                _scene_action("b"),
+                _scene_action("c"),
+                _scene_action("d"),
+            )
+        ],
     )
     with rig.client() as client:
         text = client.get("/cubes").text
@@ -626,6 +642,9 @@ def test_multi_action_steps_can_be_composed_in_mapping_form(tmp_path: Path) -> N
     saved = [m for m in load_config(rig.path).mappings if m.cube == "Licht" and m.face == 1]
     assert len(saved) == 1
     assert [a.parameters["scene_id"] for a in saved[0].actions] == ["scene-abend", "scene-hell"]
+    reloaded = forms.mapping_config_to_form(load_config(rig.path))
+    assert reloaded["map.0.1"] == "scene-abend"
+    assert reloaded["map.0.1.step2"] == "scene-hell"
 
     fresh = rig.settings.config
     from dataclasses import replace

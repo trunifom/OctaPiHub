@@ -199,7 +199,7 @@
           </select>
           {{ m.field_error(map_errors, tile.field) }}
           {% endif %}
-          <details class="more face-more"{% if tile.target or tile.shuffle or tile.repeat or tile.group or tile.delay or tile.when_start or tile.days or map_errors.get(tile.field ~ ".delay") or map_errors.get(tile.field ~ ".when_start") or map_errors.get(tile.field ~ ".when_end") or map_errors.get(tile.field ~ ".target") or map_errors.get(tile.field ~ ".group") or map_errors.get(tile.field ~ ".label") or map_errors.get(tile.field ~ ".color") %} open{% endif %}>
+          <details class="more face-more"{% if tile.target or tile.shuffle or tile.repeat or tile.group or tile.delay or tile.when_start or tile.days or map_errors.get(tile.field ~ ".delay") or map_errors.get(tile.field ~ ".when_start") or map_errors.get(tile.field ~ ".when_end") or map_errors.get(tile.field ~ ".target") or map_errors.get(tile.field ~ ".group") or map_errors.get(tile.field ~ ".label") or map_errors.get(tile.field ~ ".color") or map_form.get(tile.field ~ ".step2") or map_form.get(tile.field ~ ".step3") or map_errors.get(tile.field ~ ".step2") or map_errors.get(tile.field ~ ".step3") %} open{% endif %}>
             <summary>Name, Farbe, Optionen und Details</summary>
             {% if music_groups or light_groups %}
             {% if light_groups %}

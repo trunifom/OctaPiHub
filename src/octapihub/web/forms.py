@@ -578,6 +578,20 @@ def choice_of(mapping: RuleMappingConfig | None) -> str | None:
     )
 
 
+def choice_of_steps(mapping: RuleMappingConfig | None) -> tuple[str, ...] | None:
+    """Choices for 1 to 3 editable steps of ``mapping``, or ``None`` if locked."""
+    if mapping is None or not 1 <= len(mapping.actions) <= 3:
+        return None
+    steps: list[str] = []
+    for action in mapping.actions:
+        single = RuleMappingConfig(cube=mapping.cube, face=mapping.face, actions=(action,))
+        choice = choice_of(single)
+        if choice is None:
+            return None
+        steps.append(choice)
+    return tuple(steps)
+
+
 def music_choice_action(choice: str) -> dict[str, object] | None:
     """The raw action for a ``music:`` choice, or ``None`` if it is not a valid catalog value."""
     parts = choice.removeprefix(MUSIC_PREFIX).split(":", 1)
@@ -714,17 +728,27 @@ def mapping_config_to_form(config: AppConfig) -> dict[str, str]:
             )
         for face in faces:
             mapping = lookup.get((name.casefold(), face))
+            field = mapping_field(index, face)
             if mapping is None:
-                values[mapping_field(index, face)] = ""
-            elif (choice := choice_of(mapping)) is not None:
-                values[mapping_field(index, face)] = choice
+                values[field] = ""
+            elif (steps := choice_of_steps(mapping)) is not None:
+                first_single = RuleMappingConfig(
+                    cube=mapping.cube, face=mapping.face, actions=(mapping.actions[0],)
+                )
+                choice = steps[0]
+                values[field] = choice
                 if choice.startswith(HUE_PREFIX):
-                    values[f"{mapping_field(index, face)}.group"] = hue_group_of(mapping)
+                    values[f"{field}.group"] = hue_group_of(first_single)
                 if choice.startswith(MUSIC_PREFIX):
-                    for key, value in music_options_of(mapping).items():
-                        values[f"{mapping_field(index, face)}.{key}"] = value
-            if mapping is not None and choice_of(mapping) is not None:
-                values.update(timing_to_form(mapping_field(index, face), mapping))
+                    for key, value in music_options_of(first_single).items():
+                        values[f"{field}.{key}"] = value
+                for step_idx in range(1, len(steps)):
+                    step_key = f"{field}.step{step_idx + 1}"
+                    values[step_key] = steps[step_idx]
+                    delay_s = mapping.actions[step_idx].delay_seconds
+                    if delay_s > 0:
+                        values[f"{step_key}_delay"] = f"{delay_s:g}"
+                values.update(timing_to_form(field, mapping))
     return values
 
 
@@ -770,7 +794,16 @@ def parse_mapping_form(
         )
         for face in faces:
             existing = lookup.get((name.casefold(), face))
-            if existing is not None and choice_of(existing) is None:
+            if existing is not None and choice_of_steps(existing) is None:
+                result.append(_raw_mapping(existing))
+                locked.add(id(result[-1]))
+                continue
+            existing = (
+                RuleMappingConfig(existing.cube, existing.face, (existing.actions[0],))
+                if existing is not None
+                else None
+            )
+            if False:
                 result.append(_raw_mapping(existing))
                 locked.add(id(result[-1]))
                 continue
