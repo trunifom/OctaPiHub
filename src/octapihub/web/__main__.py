@@ -286,6 +286,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_check(args.config, args.secrets, args)
     if args.selftest:
         return run_selftest(args)
+    media_server: list[MediaHttpServer] = []
     if args.demo:
         from octapihub.web.demo import build_demo_backend, demo_system_reader
 
@@ -306,7 +307,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             secrets_file.read()
         service = build_sense_hat_service(config, args.data_dir)
         hue = build_hue_service(config, args.secrets, secrets_store=secrets_file)
-        media_server: list[MediaHttpServer] = []
         music, media = build_music_service(
             config, lambda: media_server[0].port if media_server else args.port
         )
@@ -391,14 +391,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     redactor.add_secret(backend.token)
     if not args.demo:
         register_secrets(redactor, args.secrets)
-    uvicorn.run(
-        create_app(backend, manage_service=True),
-        host=args.host,
-        port=args.port,
-        log_level="info",
-        ssl_certfile=args.ssl_certfile,
-        ssl_keyfile=args.ssl_keyfile,
-    )
+    try:
+        uvicorn.run(
+            create_app(backend, manage_service=True),
+            host=args.host,
+            port=args.port,
+            log_level="info",
+            ssl_certfile=args.ssl_certfile,
+            ssl_keyfile=args.ssl_keyfile,
+        )
+    finally:
+        for srv in media_server:
+            srv.stop()
     return 0
 
 

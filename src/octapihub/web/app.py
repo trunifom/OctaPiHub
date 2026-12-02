@@ -39,7 +39,6 @@ from octapihub.application.matrix.service import MatrixDisplayService
 from octapihub.application.matrix.views import VIEWS
 from octapihub.application.matter_bridge import MatterBridgeService
 from octapihub.application.music.service import MusicService
-from octapihub.application.sense_hat import JoystickAction, JoystickDirection
 from octapihub.application.sense_hat_service import SenseHatService
 from octapihub.application.settings import SettingsManager
 from octapihub.application.smarthome import SmartHomeService
@@ -69,6 +68,7 @@ from octapihub.web import forms
 from octapihub.web.backup_routes import register_backup_routes
 from octapihub.web.ctl_routes import register_ctl_routes
 from octapihub.web.diagnostics import build_zip, collect_diagnostics
+from octapihub.web.display_routes import register_display_routes
 from octapihub.web.field_help import add_info_buttons
 from octapihub.web.help_routes import register_help_routes
 from octapihub.web.music_routes import register_music_routes
@@ -76,7 +76,6 @@ from octapihub.web.presenter import (
     CHARTABLE_GROUPS,
     GROUP_INFO,
     SECTIONS,
-    ViewCard,
     battery_warnings,
     build_cube_tiles,
     build_cube_views,
@@ -90,10 +89,8 @@ from octapihub.web.presenter import (
     chart_groups,
     correction_active,
     cube_summary,
-    describe_display_state,
     describe_hardware,
     display_unit,
-    frame_to_fills,
     frame_to_hex,
     local_time_text,
     overall_level,
@@ -287,6 +284,7 @@ class LiveView:
         self._templates = templates
         self._cached_at = 0.0
         self._cached_payload = ""
+        self._cached_context: dict[str, Any] | None = None
 
     def context(self) -> dict[str, Any]:
         """Template context shared by pages and live fragments."""
@@ -348,9 +346,10 @@ class LiveView:
             "group_info": GROUP_INFO,
         }
 
-    def fragments(self) -> dict[str, str]:
+    def fragments(self, context: dict[str, Any] | None = None) -> dict[str, str]:
         """Rendered HTML keyed by the id of the element that shows it."""
-        context = self.context()
+        if context is None:
+            context = self.context()
         render = self._templates.get_template
         return {
             "live-cards": render("_cards.html").render(context),
@@ -382,7 +381,12 @@ class LiveView:
             try:
                 now = time.monotonic()
                 if not self._cached_payload or (now - self._cached_at) >= 0.4:
-                    self._cached_payload = json.dumps(self.fragments(), separators=(",", ":"))
+                    ctx = self.context()
+                    if self._cached_context != ctx or not self._cached_payload:
+                        self._cached_payload = json.dumps(
+                            self.fragments(ctx), separators=(",", ":")
+                        )
+                        self._cached_context = ctx
                     self._cached_at = now
                 payload = self._cached_payload
             except Exception:
@@ -708,116 +712,30 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
 
-    def display_context() -> dict[str, Any]:
-        matrix = backend.matrix
-        if matrix is None:
-            return {"matrix_active": False, "live": False}
-        status = matrix.status
-        enabled = set(matrix.controller.views)
-        cards = [
-            ViewCard(
-                view.id,
-                view.label,
-                view.description,
-                view.controls,
-                view.id in enabled,
-                view.id == status.view_id,
-                frame_to_fills(matrix.thumbnail(view.id)),
-            )
-            for view in VIEWS.values()
-        ]
-        level, text = describe_display_state(status.state)
-        sense = backend.sense_hat
-        return {
-            "live": False,
-            "matrix_active": True,
-            "matrix_status": status,
-            "matrix_level": level,
-            "matrix_text": text,
-            "matrix_fills": frame_to_fills(status.frame),
-            "view_cards": cards,
-            "brightness_labels": forms.BRIGHTNESS_LABELS,
-            "current_view_label": VIEWS[status.view_id].label,
-            "hardware_error": sense.hardware_error,
-            "hardware_error_code": sense.hardware_error_code,
-            "writable": bool(backend.token),
-            "joystick_on": backend.settings.config.sense_hat.joystick_enabled,
-        }
+    active_sse = [0]
+    max_sse_clients = 16
 
-    @app.get("/display", response_class=HTMLResponse)
-    async def display_page(request: Request) -> Response:
-        return page(request, "display.html", "display", **display_context())
+    def _sse_response(stream: AsyncIterator[str]) -> Response:
+        if active_sse[0] >= max_sse_clients:
+            return PlainTextResponse("Zu viele gleichzeitige Live-Verbindungen\n", status_code=429)
+        active_sse[0] += 1
 
-    @app.post("/display/control")
-    async def display_control(request: Request) -> JSONResponse:
-        fields, supplied = await _read_form(request)
-        problem = _access_problem(backend.token, supplied)
-        if problem is not None:
-            status_code, title, detail, code = problem
-            return JSONResponse(
-                {"ok": False, "title": title, "detail": detail, "code": code},
-                status_code=status_code,
-            )
-        matrix = backend.matrix
-        if matrix is None or matrix.status.state in {"disabled", "stopped"}:
-            return JSONResponse(
-                {
-                    "ok": False,
-                    "title": "Die LED-Anzeige ist nicht aktiv",
-                    "detail": "Schalten Sie sie unter Einstellungen ein.",
-                    "code": "CH-WEB-009",
-                },
-                status_code=409,
-            )
-
-        def bad(detail: str) -> JSONResponse:
-            return JSONResponse(
-                {"ok": False, "title": "Ungültige Eingabe", "detail": detail, "code": "CH-WEB-010"},
-                status_code=422,
-            )
-
-        action = fields.get("action", "")
-        value = fields.get("value", "")
-        if action == "view":
-            if not matrix.show_view(value):
-                return bad("Diese Ansicht ist nicht aktiviert.")
-        elif action == "brightness":
-            if not value.isdigit() or int(value) not in forms.BRIGHTNESS_LABELS:
-                return bad("Die Helligkeit muss eine der angebotenen Stufen sein.")
-            matrix.set_brightness(int(value))
-        elif action == "power":
-            if value not in {"on", "off"}:
-                return bad("Bitte Ein oder Aus wählen.")
-            matrix.set_display(value == "on")
-        elif action == "joystick":
-            direction, _, kind = value.partition(":")
+        async def tracked() -> AsyncIterator[str]:
             try:
-                joystick = JoystickDirection(direction)
-            except ValueError:
-                return bad("Unbekannte Joystick-Richtung.")
-            if joystick in {JoystickDirection.ANY} or kind not in {"press", "long"}:
-                return bad("Unbekannte Joystick-Eingabe.")
-            state = matrix.current_state()
-            matrix.inject(joystick, JoystickAction.PRESSED, state)
-            if kind == "long":
-                matrix.inject(joystick, JoystickAction.HELD, state)
-            matrix.inject(joystick, JoystickAction.RELEASED, state)
-        else:
-            return bad("Unbekannte Aktion.")
-        status = matrix.status
-        return JSONResponse(
-            {
-                "ok": True,
-                "view": status.view_id,
-                "label": VIEWS[status.view_id].label,
-                "display_on": status.display_on,
-                "brightness": status.brightness,
-            }
+                async for chunk in stream:
+                    yield chunk
+            finally:
+                active_sse[0] -= 1
+
+        return StreamingResponse(
+            tracked(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
 
-    @app.get("/events/display")
-    async def display_events(request: Request) -> Response:
-        return _sse_response(display_stream(backend, request.is_disconnected))
+    register_display_routes(
+        app, backend, page, _read_form, _access_problem, _sse_response, display_stream
+    )
 
     @app.get("/system", response_class=HTMLResponse)
     def system_page(request: Request, level: str = "INFO") -> Response:
@@ -1519,27 +1437,6 @@ def create_app(backend: WebBackend, *, manage_service: bool = False) -> FastAPI:
                 "fixed": info["fixed"],
                 "points": points,
             }
-        )
-
-    active_sse = [0]
-    max_sse_clients = 16
-
-    def _sse_response(stream: AsyncIterator[str]) -> Response:
-        if active_sse[0] >= max_sse_clients:
-            return PlainTextResponse("Zu viele gleichzeitige Live-Verbindungen\n", status_code=429)
-        active_sse[0] += 1
-
-        async def tracked() -> AsyncIterator[str]:
-            try:
-                async for chunk in stream:
-                    yield chunk
-            finally:
-                active_sse[0] -= 1
-
-        return StreamingResponse(
-            tracked(),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
 
     @app.get("/events")
