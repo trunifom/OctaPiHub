@@ -346,6 +346,10 @@ Nachweis für einen Hardwaretest. Commits werden nach erfolgreicher Prüfung ers
 
 | 2026-12-01 | `6782c74` | BLE-Status (`last_value`/`battery_percent`) beim Beenden erhalten, `NEUTRAL`-Aktivität (Seite 0) senden, `beforeunload` bei Nicht-Speicher-Buttons schützen. |
 | 2026-12-01 | `d4a54ef` | `CastPlayer.open_url` (DashCast für `/kiosk`) und bereinigte Pflichtenheft-IDs (`F-U10`, `NF-15`, `NF-16`). Nur mit Fakes geprüft. |
+| 2026-12-01 | `6a9bec2` | `MusicAction.KIOSK`, `README.md`-Erweiterung und Nachweis. Nur mit Fakes geprüft. |
+| 2026-12-01 | `bbb9447` | Hue-TOFU-SHA-256-Zertifikats-Pinning (`pinned_cert_sha256`, Button auf `/light`) und Szenenfarbe auf `LampView` der LED-Matrix. Nur gegen lokalen TLS-Testserver/Fakes. |
+| 2026-12-01 | `dc0b646` | Mehrfachaktionen-Editor (Schritt 2 & 3 inkl. `delay_seconds`) direkt auf `/cubes`. Nur mit TestClient geprüft. |
+| 2026-12-01 | `8fe4c29` | `web/ctl_routes.py` ausgelagert und Matter-Demo (`FakeMatterBridgeRunner`) in `--demo` aktiviert. |
 
 Die Einträge verweisen jeweils auf den Commit mit der Funktion. Änderungen an diesem
 Nachweis erfolgen in einem nachfolgenden Dokumentations-Commit, damit der tatsächliche

@@ -110,3 +110,9 @@ Seite **System → Diagnose-Paket**: ein ZIP mit Zustand, Konfiguration ohne Geh
 2. Dienst neu starten: `sudo systemctl restart octapihub`.
 3. Gesicherte Konfiguration prüfen: `ls /etc/octapihub/` zeigt `octapihub.toml.bak-…`.
 4. Notfalls mit der Beispielkonfiguration `deploy/octapihub.toml.example` neu beginnen und die Export-Datei importieren (*Sichern & Wiederherstellen*).
+
+## Matter / Google Home (`CH-MAT-*`)
+
+- `CH-MAT-001`: Die lokale Matter-Bridge konnte nicht gestartet werden. Prüfen Sie den Port (Standard `5540`) und die Meldung im Systemprotokoll.
+- `CH-MAT-002`: Node.js (>= 20) oder das Paket `@matter/main` fehlt. Installieren Sie beides wie in der Installationsanleitung beschrieben.
+- `CH-MAT-003`: Der Matter-Einrichtungscode war ungültig. Klicken Sie unter **Smart Home** auf „Neuen Kopplungscode erzeugen“.

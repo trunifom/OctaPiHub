@@ -317,3 +317,11 @@ einmal ab und notieren Sie, was abweicht:
 
 Wenn nichts hilft: Seite **System → Diagnose-Paket** herunterladen. Es enthält keine
 Zugangsdaten und keine vollständigen Adressen und lässt sich gefahrlos weitergeben.
+
+## Abnahme-Checkliste nach der Installation (auf dem Raspberry Pi)
+
+1. `sudo -u octapihub /opt/octapihub/venv/bin/octapihub --selftest --config /etc/octapihub/octapihub.toml --secrets /etc/octapihub/secrets.env --data-dir /var/lib/octapihub` → alle aktiven Bereiche `OK` (Gruppen `bluetooth,i2c,input,video,audio`).
+2. `octapihubctl --url http://127.0.0.1:8080 status` → `status: "ok"`.
+3. Auf `/light`: „Bridge im Netz suchen“ → Adresse & Bridge-ID prüfen → optional „Zertifikat per SHA-256 abrufen“ → „Mit Bridge verbinden“.
+4. Auf `/cubes`: Würfel koppeln, Seiten belegen (inkl. optionaler Schrittfolge) und „Jetzt auslösen“ testen.
+5. Auf `/smarthome`: Lokale Matter-Bridge einschalten, `MT:...`-QR-Code oder 11-stelligen Code in Google Home („Matter-fähiges Gerät“) koppeln und `/kiosk` auf dem Nest Hub prüfen.

@@ -97,3 +97,36 @@ def test_matter_bridge_service_lifecycle_and_web_ui(tmp_path: Path) -> None:
         kiosk = client.get("/kiosk")
         assert kiosk.status_code == 200
         assert "OctaPiHub Kiosk" in kiosk.text
+
+
+def test_matter_node_script_exists_and_missing_node_raises_ch_mat_002(
+    tmp_path: Path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    import shutil
+    import subprocess
+
+    from octapihub.core.errors import MatterRuntimeMissingError
+    from octapihub.infrastructure.matter.bridge_runner import (
+        _SCRIPT,
+        MatterBridgeSpec,
+        NodeMatterBridgeRunner,
+    )
+
+    assert _SCRIPT.exists()
+    node = shutil.which("node")
+    if node:
+        res = subprocess.run([node, "--check", str(_SCRIPT)], capture_output=True, text=True)
+        assert res.returncode == 0, res.stderr
+
+    monkeypatch.setattr(shutil, "which", lambda _cmd: None)
+    runner = NodeMatterBridgeRunner(tmp_path)
+    spec = MatterBridgeSpec(5540, 3840, 20202021, 0xFFF1, 0x8001, "Hub", ("Licht",), True)
+
+    async def noop(_msg: dict[str, object]) -> None:
+        return None
+
+    import pytest
+
+    with pytest.raises(MatterRuntimeMissingError) as exc:
+        asyncio.run(runner.start(spec, noop))
+    assert exc.value.error_code == "CH-MAT-002"

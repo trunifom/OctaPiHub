@@ -456,3 +456,9 @@ Schema v7 ergänzt `[[face_labels]]` (Würfel, Seite, Name, Farbe `#rrggbb`); v1
 
 - **Dokumente:** `web/help/*.md` (Paketdaten) werden von `web/markdown.py` – einem kleinen, sicheren Renderer: erst HTML-Escape, nur http(s)/relative/Anker-Links, Tabellen, Listen, Code, Zitate – zu `/help/<slug>` mit Inhaltsverzeichnis gerendert; `/help/errors` rendert den Fehlerkatalog; die Suche (`/help?q=`) durchsucht Dokumente und Codes (Text-Snippets, HTML-escaped). `deploy/INSTALL.md` und `help/installation.md` sind identisch (Test).
 - **Feldhilfe:** `web/field_help.py` ergänzt nach dem Rendern jedes Eingabefeld (Label mit `for="f-…"`, Schalter, Häkchen) um einen ⓘ-Button; der Text kommt aus `web/field_help_texts.py` (Schlüssel mit Platzhaltern für Zeilen, Adressen und Sensorgruppen). Ein Test rendert alle Seiten und schlägt fehl, wenn ein Feld keinen Text hat. Der Button sitzt im Label, der Text ist ein `role="note"`-Element (`hidden`, per Klick/Esc umschaltbar, `aria-expanded`).
+
+## Aktuelle Erweiterungen (Konfiguration, CLI & lokale Matter-Bridge)
+
+- **`src/octapihub/core/config/`:** Aufgeteilt in `models.py` (unveränderliche Dataclasses), `parsing.py` (Validierung) und `toml_io.py` (TOML-Serialisierung).
+- **`src/octapihub/web/ctl_routes.py` & `src/octapihub/cli.py` (`octapihubctl`):** Token-geschützte JSON-Steuer-API (`/api/ctl/*`), `/healthz` und `/kiosk`.
+- **`src/octapihub/application/matter_bridge.py` & `src/octapihub/infrastructure/matter/`:** 100 % lokale Matter-1.2-Bridge (Verhoeff-Code, Base-38-`MT:...`-QR-SVG, `@matter/main`-Node-Worker über JSON-Lines-Stdio-IPC).
