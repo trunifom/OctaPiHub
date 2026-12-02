@@ -20,6 +20,7 @@ from octapihub.application.ble_scan import FoundDevice
 from octapihub.application.cube_service import CubeService
 from octapihub.application.hue_lights import HueGroup
 from octapihub.application.hue_service import HueGateway, HueService, SceneInfo
+from octapihub.application.matter_bridge import MatterBridgeService
 from octapihub.application.music.service import MusicService
 from octapihub.application.outbox import OutboxDispatcher
 from octapihub.application.plugins import PluginRegistry
@@ -51,6 +52,7 @@ from octapihub.infrastructure.ble.protocol import (
     supports_orientation_notifications,
 )
 from octapihub.infrastructure.fake_sense_hat import FakeSenseHat
+from octapihub.infrastructure.matter.bridge_runner import FakeMatterBridgeRunner
 from octapihub.infrastructure.music.fake import FakePlayerFactory, FakeResolver
 from octapihub.infrastructure.sense_hat import SenseHatAdapter
 from octapihub.infrastructure.sqlite_outbox import SQLiteOutbox
@@ -160,6 +162,7 @@ def build_demo_backend(token: str | None = DEMO_TOKEN) -> WebBackend:
         {
             "schema_version": 7,
             "hue": {"enabled": True, "host": "192.168.1.20"},
+            "matter": {"enabled": True, "device_name": "OctaPiHub Demo"},
             "bluetooth": {"adapter": "hci0"},
             "debounce_ms": 300,
             "mappings": [
@@ -328,6 +331,14 @@ def build_demo_backend(token: str | None = DEMO_TOKEN) -> WebBackend:
     time_settings = TimeSettings(base.timezone)
     cubes = _demo_cubes(base, directory, hue, music, smarthome, time_settings.now)
     matrix = build_matrix_service(base, service, cubes, hue, lambda: "ok", music, time_settings.now)
+    matter = MatterBridgeService(
+        base,
+        home_secrets.get,
+        home_secrets.set,
+        FakeMatterBridgeRunner(),
+        cubes=cubes,
+        sense_hat=service,
+    )
     settings = SettingsManager(
         config_path,
         base,
@@ -339,6 +350,7 @@ def build_demo_backend(token: str | None = DEMO_TOKEN) -> WebBackend:
         smarthome,
         home_secrets,
         time_settings,
+        matter=matter,
     )
 
     async def discover() -> list[str]:
@@ -356,6 +368,7 @@ def build_demo_backend(token: str | None = DEMO_TOKEN) -> WebBackend:
         matrix=matrix,
         music=music,
         smarthome=smarthome,
+        matter=matter,
         time=time_settings,
         scanner=FakeScanner(
             [
